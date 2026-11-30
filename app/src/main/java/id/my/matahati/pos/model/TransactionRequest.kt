@@ -23,6 +23,7 @@ data class TransactionRequest(
     @SerializedName("cstatus") val status: String? = null,
     @SerializedName("ctransaction_category") val transactionCategory: String = "OFFLINE",
     @SerializedName("btax_exempt") val isTaxExempt: Boolean = false,
+    @SerializedName("pass_key") val passKey: String? = null,
     @SerializedName("details") val details: List<TransactionDetailRequest>
 )
 
@@ -33,11 +34,13 @@ data class TransactionDetailRequest(
 )
 
 data class VoidTransactionRequest(
-    @SerializedName("cvoid_note") val voidNote: String
+    @SerializedName("cvoid_note") val voidNote: String,
+    @SerializedName("pass_key") val passKey: String? = null
 )
 
 data class RefundTransactionRequest(
-    @SerializedName("crefund_note") val refundNote: String
+    @SerializedName("crefund_note") val refundNote: String,
+    @SerializedName("pass_key") val passKey: String? = null
 )
 
 data class ItemVoidRefundRequestItem(
@@ -47,5 +50,6 @@ data class ItemVoidRefundRequestItem(
 
 data class ItemVoidRefundRequest(
     @SerializedName("items") val items: List<ItemVoidRefundRequestItem>,
-    @SerializedName("reason") val reason: String
+    @SerializedName("reason") val reason: String,
+    @SerializedName("pass_key") val passKey: String? = null
 )

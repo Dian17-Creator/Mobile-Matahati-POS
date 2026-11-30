@@ -1,5 +1,10 @@
 package id.my.matahati.pos.ui.screen.report
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.my.matahati.pos.model.ProductSalesSummaryHeader
 import id.my.matahati.pos.model.ProductSalesSummaryItem
@@ -55,6 +61,52 @@ fun ProductSalesSummaryScreen(
     val configuration = LocalConfiguration.current
     val isTabletScreen = configuration.screenWidthDp >= 600
     var showDateFilterDialog by remember { mutableStateOf(false) }
+
+    var pendingPrintAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions.entries.all { it.value }
+        if (granted) {
+            pendingPrintAction?.invoke()
+        } else {
+            summaryViewModel.printMessage = "Izin Bluetooth diperlukan untuk mencetak."
+        }
+        pendingPrintAction = null
+    }
+
+    val runWithBluetoothPermission: (() -> Unit) -> Unit = { onPermissionGranted ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val permissions = arrayOf(
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.BLUETOOTH_SCAN
+            )
+            val allGranted = permissions.all {
+                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+            }
+            if (allGranted) {
+                onPermissionGranted()
+            } else {
+                pendingPrintAction = onPermissionGranted
+                permissionLauncher.launch(permissions)
+            }
+        } else {
+            onPermissionGranted()
+        }
+    }
+
+    val handlePrintClick: (String, String) -> Unit = { displayDate, apiDate ->
+        summaryViewModel.selectedDayDisplay = displayDate
+        summaryViewModel.selectedDayApi = apiDate
+        if (summaryViewModel.isShowPrintPreviewEnabled(context)) {
+            summaryViewModel.openReceiptPreview()
+        } else {
+            runWithBluetoothPermission {
+                summaryViewModel.printToPhysicalPrinter(context, savedOutletName)
+            }
+        }
+    }
 
     val today = remember { Date() }
     val apiSdf = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
@@ -164,9 +216,7 @@ fun ProductSalesSummaryScreen(
                     errorMessage = summaryViewModel.errorMessage,
                     onDateFilterClick = { showDateFilterDialog = true },
                     onPrintClick = {
-                        summaryViewModel.selectedDayDisplay = activeSelectedDayDisplay
-                        summaryViewModel.selectedDayApi = activeSelectedDayApi
-                        summaryViewModel.openReceiptPreview()
+                        handlePrintClick(activeSelectedDayDisplay, activeSelectedDayApi)
                     }
                 )
             } else {
@@ -446,9 +496,7 @@ fun ProductSalesSummaryScreen(
 
                         Button(
                             onClick = {
-                                summaryViewModel.selectedDayDisplay = activeSelectedDayDisplay
-                                summaryViewModel.selectedDayApi = activeSelectedDayApi
-                                summaryViewModel.openReceiptPreview()
+                                handlePrintClick(activeSelectedDayDisplay, activeSelectedDayApi)
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = OlseraGreenButton),
                             shape = RoundedCornerShape(0.dp),
@@ -490,13 +538,28 @@ fun ProductSalesSummaryScreen(
             savedOutletName = savedOutletName,
             isPrinting = summaryViewModel.isPrinting,
             onPrintToPhysicalPrinter = {
-                summaryViewModel.printToPhysicalPrinter(
-                    context = context,
-                    savedOutletName = savedOutletName
-                )
+                runWithBluetoothPermission {
+                    summaryViewModel.printToPhysicalPrinter(
+                        context = context,
+                        savedOutletName = savedOutletName
+                    )
+                }
             },
             onDismiss = {
                 summaryViewModel.closeReceiptPreview()
+            }
+        )
+    }
+
+    if (summaryViewModel.printMessage != null) {
+        AlertDialog(
+            onDismissRequest = { summaryViewModel.clearPrintMessage() },
+            title = { Text("Informasi Cetak", fontWeight = FontWeight.Bold) },
+            text = { Text(summaryViewModel.printMessage ?: "") },
+            confirmButton = {
+                TextButton(onClick = { summaryViewModel.clearPrintMessage() }) {
+                    Text("OK", color = OlseraBlueHeader, fontWeight = FontWeight.Bold)
+                }
             }
         )
     }

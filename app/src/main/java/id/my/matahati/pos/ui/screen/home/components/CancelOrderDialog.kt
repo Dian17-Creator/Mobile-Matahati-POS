@@ -12,14 +12,16 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun CancelOrderDialog(
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (cancelNote: String) -> Unit
 ) {
     var cancelNote by remember { mutableStateOf("") }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var noteErrorMsg by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isLoading) onDismiss() },
         title = {
             Text(text = "Batal Pesanan", fontWeight = FontWeight.Bold)
         },
@@ -36,20 +38,31 @@ fun CancelOrderDialog(
                     value = cancelNote,
                     onValueChange = { 
                         cancelNote = it
-                        if (it.isNotBlank()) errorMsg = null
+                        if (it.isNotBlank()) noteErrorMsg = null
                     },
                     label = { Text("Alasan Pembatalan") },
                     placeholder = { Text("Contoh: Customer tidak jadi beli") },
+                    enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth(),
-                    isError = errorMsg != null,
+                    isError = noteErrorMsg != null,
                     minLines = 3
                 )
-                if (errorMsg != null) {
+                if (noteErrorMsg != null) {
                     Text(
-                        text = errorMsg!!,
+                        text = noteErrorMsg!!,
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+
+                if (!errorMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 13.sp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -58,18 +71,30 @@ fun CancelOrderDialog(
             Button(
                 onClick = {
                     if (cancelNote.isBlank()) {
-                        errorMsg = "Alasan pembatalan wajib diisi"
+                        noteErrorMsg = "Alasan pembatalan wajib diisi"
                     } else {
-                        onConfirm(cancelNote)
+                        onConfirm(cancelNote.trim())
                     }
                 },
+                enabled = !isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
             ) {
-                Text("Konfirmasi Batal", color = Color.White)
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Konfirmasi Batal", color = Color.White)
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isLoading
+            ) {
                 Text("Tutup")
             }
         },

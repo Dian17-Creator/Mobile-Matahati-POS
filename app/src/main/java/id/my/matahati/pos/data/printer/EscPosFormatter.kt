@@ -4,6 +4,7 @@ import id.my.matahati.pos.model.CartItem
 import id.my.matahati.pos.model.TransactionData
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
+import id.my.matahati.pos.model.getTotalCancellationAmount
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -530,15 +531,30 @@ class EscPosFormatter(private val cols: Int = 32) {
 
     private fun drawTwoColumns(left: String, right: String): String {
         val availableLeft = cols - right.length - 1
-        return if (left.length <= availableLeft) {
+        if (left.length <= availableLeft) {
             val padding = cols - left.length - right.length
-            left + " ".repeat(padding.coerceAtLeast(0)) + right + "\n"
+            return left + " ".repeat(padding.coerceAtLeast(0)) + right + "\n"
         } else if (availableLeft > 3) {
-            val truncatedLeft = left.take(availableLeft)
-            val padding = cols - truncatedLeft.length - right.length
-            truncatedLeft + " ".repeat(padding.coerceAtLeast(0)) + right + "\n"
+            val wrappedLines = wrapText(left, availableLeft)
+            val sb = StringBuilder()
+            wrappedLines.forEachIndexed { index, line ->
+                if (index == 0) {
+                    val padding = cols - line.length - right.length
+                    sb.append(line).append(" ".repeat(padding.coerceAtLeast(0))).append(right).append("\n")
+                } else {
+                    sb.append(line).append("\n")
+                }
+            }
+            return sb.toString()
         } else {
-            left + "\n" + " ".repeat((cols - right.length).coerceAtLeast(0)) + right + "\n"
+            val wrappedLines = wrapText(left, cols)
+            val sb = StringBuilder()
+            wrappedLines.forEach { line ->
+                sb.append(line).append("\n")
+            }
+            val rightPadding = cols - right.length
+            sb.append(" ".repeat(rightPadding.coerceAtLeast(0))).append(right).append("\n")
+            return sb.toString()
         }
     }
 
@@ -714,7 +730,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         val cashSalesVal = shift.cashSales ?: 0.0
         val refundCashVal = shift.cashRefund ?: shift.refundCash
         val cancellationCashVal = shift.getCashCancellationAmount()
-        val totalCancellationVal = shift.totalCancellation ?: shift.cancellationCash
+        val totalCancellationVal = shift.getTotalCancellationAmount()
         val netCashMovement = shift.cashIn - shift.cashOut
         val expectedCashVal = shift.getExpectedCashAmount()
 
@@ -756,10 +772,10 @@ class EscPosFormatter(private val cols: Int = 32) {
             out.addAll(drawTwoColumns("  Subtotal", formatNum(subtotalVal)).toByteArray().toList())
             val discText = if (discountVal > 0) "-${formatNum(discountVal)}" else formatNum(discountVal)
             out.addAll(drawTwoColumns("  Diskon Bill", discText).toByteArray().toList())
-            out.addAll(drawTwoColumns("", formatNum(totalSales)).toByteArray().toList())
         } else {
             out.addAll(drawTwoColumns("  Subtotal", formatNum(totalSales)).toByteArray().toList())
         }
+
         out.addAll(drawTwoColumns("  Penjualan nett", formatNum(netSalesVal)).toByteArray().toList())
         out.addAll("\n".toByteArray().toList())
 

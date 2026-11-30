@@ -151,6 +151,11 @@ class ProductSalesSummaryViewModel : ViewModel() {
         }
     }
 
+    fun isShowPrintPreviewEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences("pos_prefs", Context.MODE_PRIVATE)
+        return prefs.getBoolean("show_print_preview", false)
+    }
+
     fun clearPrintMessage() {
         printMessage = null
     }

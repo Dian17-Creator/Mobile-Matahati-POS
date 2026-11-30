@@ -22,6 +22,7 @@ import androidx.compose.ui.window.Dialog
 import id.my.matahati.pos.model.ShiftResponse
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
+import id.my.matahati.pos.model.getTotalCancellationAmount
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -75,7 +76,7 @@ fun ShiftCloseSalesReceiptDialog(
     val cashSalesVal = shift.cashSales ?: 0.0
     val refundCashVal = shift.cashRefund ?: shift.refundCash
     val cancellationCashVal = shift.getCashCancellationAmount()
-    val totalCancellationVal = shift.totalCancellation ?: shift.cancellationCash
+    val totalCancellationVal = shift.getTotalCancellationAmount()
     val netCashMovement = shift.cashIn - shift.cashOut
     val expectedCashVal = shift.getExpectedCashAmount()
 

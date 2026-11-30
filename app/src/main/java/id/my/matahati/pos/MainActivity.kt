@@ -62,7 +62,8 @@ class MainActivity : ComponentActivity() {
                     val nidOutlet = sharedPrefs.getString("nid_outlet", null)
                     val savedOutletName = sharedPrefs.getString("outlet_name", null)
                     val roleOwner = sharedPrefs.getBoolean("role_owner", false)
-                    val roleCashier = sharedPrefs.getBoolean("role_cashier", false)
+                    val roleSpv = sharedPrefs.getBoolean("role_spv", false)
+                    val roleCashier = sharedPrefs.getBoolean("role_cashier", true)
                     val roleCaptain = sharedPrefs.getBoolean("role_captain", false)
 
                     val outletsJson = sharedPrefs.getString("user_outlets", null)
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
                         outletName = savedOutletName,
                         userOutlets = userOutlets,
                         roleOwner = roleOwner,
+                        roleSpv = roleSpv,
                         roleCashier = roleCashier,
                         roleCaptain = roleCaptain,
                         onLogout = {
