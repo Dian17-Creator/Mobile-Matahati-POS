@@ -168,6 +168,85 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    var passKeySetting by mutableStateOf<id.my.matahati.pos.model.PassKeySettingItem?>(null)
+        private set
+
+    fun loadPassKeySettings(outletId: Int?) {
+        val targetOutlet = outletId ?: activeOutletId ?: 1
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.getPassKeySettings(targetOutlet)
+                if (response.isSuccessful && response.body()?.success == true) {
+                    passKeySetting = response.body()?.data
+                    Log.d("PassKeySettings", "PassKey Settings Loaded: unpaid=${passKeySetting?.isUnpaidActive}, paid=${passKeySetting?.isPaidActive}")
+                } else {
+                    Log.e("PassKeySettings", "Failed loading settings: ${response.code()} ${response.message()}")
+                }
+            } catch (e: Exception) {
+                Log.e("PassKeySettings", "Gagal memuat passkey settings", e)
+            }
+        }
+    }
+
+    fun isPassKeyRequired(
+        isPaid: Boolean,
+        roleCashier: Boolean,
+        roleOwner: Boolean,
+        roleSpv: Boolean
+    ): Boolean {
+        val isPureCashier = roleCashier && !roleOwner && !roleSpv
+        if (!isPureCashier) return false
+
+        val setting = passKeySetting ?: return true
+        return if (isPaid) {
+            setting.isPaidActive
+        } else {
+            setting.isUnpaidActive
+        }
+    }
+
+    fun clearPassKeyError() {
+        transactionError = null
+        voidRefundError = null
+    }
+
+    private fun extractErrorMessage(response: retrofit2.Response<*>, fallback: String): String {
+        val errorBodyStr = try {
+            response.errorBody()?.string()
+        } catch (e: Exception) {
+            null
+        }
+
+        if (!errorBodyStr.isNullOrBlank()) {
+            try {
+                val json = org.json.JSONObject(errorBodyStr)
+                var parsedError = json.optString("message", "")
+
+                if (json.has("errors")) {
+                    val errorsObj = json.getJSONObject("errors")
+                    val errorList = mutableListOf<String>()
+                    val keys = errorsObj.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val errorArray = errorsObj.getJSONArray(key)
+                        for (i in 0 until errorArray.length()) {
+                            errorList.add(errorArray.getString(i))
+                        }
+                    }
+                    if (errorList.isNotEmpty()) {
+                        parsedError = errorList.joinToString("\n")
+                    }
+                }
+                if (parsedError.isNotBlank()) {
+                    return parsedError
+                }
+            } catch (e: Exception) {
+                return "Error Code: ${response.code()}\n${errorBodyStr}"
+            }
+        }
+        return fallback
+    }
+
     fun fetchHeldOrders(nidOutlet: String?) {
         heldOrders.clear()
         viewModelScope.launch {
@@ -524,6 +603,7 @@ class HomeViewModel : ViewModel() {
             try {
                 val outletIdInt = nidOutlet?.toIntOrNull()
                 loadTaxSettings(outletIdInt)
+                loadPassKeySettings(outletIdInt)
 
                 // Fetch Categories
                 val catResponse = RetrofitClient.apiService.getCategories(outletId = outletIdInt)
@@ -1423,7 +1503,9 @@ class HomeViewModel : ViewModel() {
         cancelNote: String,
         nidOutlet: String?,
         orderNote: String? = null,
-        isTaxExempt: Boolean = false
+        isTaxExempt: Boolean = false,
+        passKey: String? = null,
+        onSuccess: (() -> Unit)? = null
     ) {
         executeTransaction(
             context = context,
@@ -1438,7 +1520,9 @@ class HomeViewModel : ViewModel() {
             status = "CANCELLED",
             cancelNote = cancelNote,
             orderNote = orderNote,
-            isTaxExempt = isTaxExempt
+            isTaxExempt = isTaxExempt,
+            passKey = passKey,
+            onSuccess = onSuccess
         )
     }
 
@@ -1495,6 +1579,7 @@ class HomeViewModel : ViewModel() {
         userName: String = "",
         outletName: String = "",
         isTaxExempt: Boolean = false,
+        passKey: String? = null,
         onSuccess: (() -> Unit)? = null
     ) {
         if (isSubmitting) return
@@ -1551,6 +1636,7 @@ class HomeViewModel : ViewModel() {
             orderNote = orderNote?.ifBlank { null },
             transactionCategory = currentCategory,
             isTaxExempt = isTaxExempt,
+            passKey = passKey,
             details = details
         )
 
@@ -1593,41 +1679,15 @@ class HomeViewModel : ViewModel() {
                         transactionError = body?.message ?: "Gagal memproses transaksi."
                     }
                 } else {
-                    val errorBody = response.errorBody()?.string()
-                    transactionError = if (!errorBody.isNullOrBlank()) {
-                        try {
-                            val json = org.json.JSONObject(errorBody)
-                            var parsedError = json.optString("message", "Error: ${response.code()}")
-                            
-                            // Parse detailed Laravel validation errors
-                            if (json.has("errors")) {
-                                val errorsObj = json.getJSONObject("errors")
-                                val errorList = mutableListOf<String>()
-                                val keys = errorsObj.keys()
-                                while (keys.hasNext()) {
-                                    val key = keys.next()
-                                    val errorArray = errorsObj.getJSONArray(key)
-                                    for (i in 0 until errorArray.length()) {
-                                        errorList.add(errorArray.getString(i))
-                                    }
-                                }
-                                if (errorList.isNotEmpty()) {
-                                    parsedError = errorList.joinToString("\n")
-                                }
-                            }
-                            if (parsedError.contains("belum memulai shift", ignoreCase = true) || (response.code() == 422 && parsedError.contains("shift", ignoreCase = true))) {
-                                showShiftNotStartedDialog = true
-                            }
-                            if (response.code() == 422 || parsedError.contains("stok", ignoreCase = true)) {
-                                fetchProducts(nidOutlet, selectedCustomer?.id)
-                            }
-                            parsedError
-                        } catch (e: Exception) {
-                            "Error Code: ${response.code()}\n${errorBody}"
-                        }
-                    } else {
-                        "Error Code: ${response.code()}"
+                    val fallback = "Error Code: ${response.code()}"
+                    val parsedError = extractErrorMessage(response, fallback)
+                    if (parsedError.contains("belum memulai shift", ignoreCase = true) || (response.code() == 422 && parsedError.contains("shift", ignoreCase = true))) {
+                        showShiftNotStartedDialog = true
                     }
+                    if (response.code() == 422 || parsedError.contains("stok", ignoreCase = true)) {
+                        fetchProducts(nidOutlet, selectedCustomer?.id)
+                    }
+                    transactionError = parsedError
                 }
             } catch (e: Exception) {
                 transactionError = "Koneksi gagal: ${e.localizedMessage}"
@@ -1921,21 +1981,22 @@ class HomeViewModel : ViewModel() {
         transactionId: String,
         note: String,
         nidOutlet: String? = null,
+        passKey: String? = null,
         onSuccess: (id.my.matahati.pos.model.TransactionData?) -> Unit
     ) {
         viewModelScope.launch {
             isVoidRefundLoading = true
             voidRefundError = null
             try {
-                val request = id.my.matahati.pos.model.VoidTransactionRequest(voidNote = note)
+                val request = id.my.matahati.pos.model.VoidTransactionRequest(voidNote = note, passKey = passKey)
                 val response = RetrofitClient.apiService.voidTransaction(transactionId, request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     val updatedData = response.body()?.data
                     fetchTransactionHistory(nidOutlet = nidOutlet)
                     onSuccess(updatedData)
                 } else {
-                    val msg = response.body()?.message ?: "Gagal membatalkan transaksi: ${response.message()}"
-                    voidRefundError = msg
+                    val fallback = response.body()?.message ?: "Gagal membatalkan transaksi: ${response.message()}"
+                    voidRefundError = extractErrorMessage(response, fallback)
                 }
             } catch (e: Exception) {
                 Log.e("VoidTransaction", "Error: ${e.message}", e)
@@ -1950,21 +2011,22 @@ class HomeViewModel : ViewModel() {
         transactionId: String,
         note: String,
         nidOutlet: String? = null,
+        passKey: String? = null,
         onSuccess: (id.my.matahati.pos.model.TransactionData?) -> Unit
     ) {
         viewModelScope.launch {
             isVoidRefundLoading = true
             voidRefundError = null
             try {
-                val request = id.my.matahati.pos.model.RefundTransactionRequest(refundNote = note)
+                val request = id.my.matahati.pos.model.RefundTransactionRequest(refundNote = note, passKey = passKey)
                 val response = RetrofitClient.apiService.refundTransaction(transactionId, request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     val updatedData = response.body()?.data
                     fetchTransactionHistory(nidOutlet = nidOutlet)
                     onSuccess(updatedData)
                 } else {
-                    val msg = response.body()?.message ?: "Gagal merefund transaksi: ${response.message()}"
-                    voidRefundError = msg
+                    val fallback = response.body()?.message ?: "Gagal merefund transaksi: ${response.message()}"
+                    voidRefundError = extractErrorMessage(response, fallback)
                 }
             } catch (e: Exception) {
                 Log.e("RefundTransaction", "Error: ${e.message}", e)
@@ -1980,21 +2042,22 @@ class HomeViewModel : ViewModel() {
         items: List<id.my.matahati.pos.model.ItemVoidRefundRequestItem>,
         reason: String,
         nidOutlet: String? = null,
+        passKey: String? = null,
         onSuccess: (id.my.matahati.pos.model.TransactionData?) -> Unit
     ) {
         viewModelScope.launch {
             isVoidRefundLoading = true
             voidRefundError = null
             try {
-                val request = id.my.matahati.pos.model.ItemVoidRefundRequest(items = items, reason = reason)
+                val request = id.my.matahati.pos.model.ItemVoidRefundRequest(items = items, reason = reason, passKey = passKey)
                 val response = RetrofitClient.apiService.voidItemTransaction(transactionId, request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     val updatedData = response.body()?.data
                     fetchTransactionHistory(nidOutlet = nidOutlet)
                     onSuccess(updatedData)
                 } else {
-                    val msg = response.body()?.message ?: "Gagal membatalkan item: ${response.message()}"
-                    voidRefundError = msg
+                    val fallback = response.body()?.message ?: "Gagal membatalkan item: ${response.message()}"
+                    voidRefundError = extractErrorMessage(response, fallback)
                 }
             } catch (e: Exception) {
                 Log.e("VoidItemTransaction", "Error: ${e.message}", e)
@@ -2010,21 +2073,22 @@ class HomeViewModel : ViewModel() {
         items: List<id.my.matahati.pos.model.ItemVoidRefundRequestItem>,
         reason: String,
         nidOutlet: String? = null,
+        passKey: String? = null,
         onSuccess: (id.my.matahati.pos.model.TransactionData?) -> Unit
     ) {
         viewModelScope.launch {
             isVoidRefundLoading = true
             voidRefundError = null
             try {
-                val request = id.my.matahati.pos.model.ItemVoidRefundRequest(items = items, reason = reason)
+                val request = id.my.matahati.pos.model.ItemVoidRefundRequest(items = items, reason = reason, passKey = passKey)
                 val response = RetrofitClient.apiService.refundItemTransaction(transactionId, request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     val updatedData = response.body()?.data
                     fetchTransactionHistory(nidOutlet = nidOutlet)
                     onSuccess(updatedData)
                 } else {
-                    val msg = response.body()?.message ?: "Gagal merefund item: ${response.message()}"
-                    voidRefundError = msg
+                    val fallback = response.body()?.message ?: "Gagal merefund item: ${response.message()}"
+                    voidRefundError = extractErrorMessage(response, fallback)
                 }
             } catch (e: Exception) {
                 Log.e("RefundItemTransaction", "Error: ${e.message}", e)

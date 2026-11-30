@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Print
@@ -281,7 +283,11 @@ fun ShiftScreen(
                             onSelectShiftDetail = { s -> selectedShiftForDetail = s },
                             onPrintClick = {
                                 runWithBluetoothPermission {
-                                    val shiftToShow = selectedShiftForDetail ?: shiftHistory.firstOrNull()
+                                    val shiftToShow = if (selectedTabIndex == 1) {
+                                        selectedShiftForDetail ?: shiftHistory.firstOrNull()
+                                    } else {
+                                        currentShift ?: selectedShiftForDetail ?: shiftHistory.firstOrNull()
+                                    }
                                     if (shiftViewModel.isShowPrintPreviewEnabled(context)) {
                                         showCloseSalesReceiptDialog = true
                                     } else if (shiftToShow != null) {
@@ -517,26 +523,53 @@ fun ShiftScreen(
                                             val nonCashSalesVal = (totalSalesVal - cashSalesVal).coerceAtLeast(0.0)
                                             val nonCashCancellationVal = (totalCanceledVal - cancellationCashVal).coerceAtLeast(0.0)
 
-                                            ShiftInfoRow(label = "Total Penjualan", value = formatNumberDisplay(totalSalesVal), startPadding = 32.dp, verticalPadding = 16.dp)
+                                            var isSalesExpanded by remember { mutableStateOf(false) }
+                                            var isCancellationExpanded by remember { mutableStateOf(false) }
+
+                                            ExpandableShiftInfoRow(
+                                                label = "Total Penjualan",
+                                                value = formatNumberDisplay(totalSalesVal),
+                                                isExpanded = isSalesExpanded,
+                                                onToggleExpand = { isSalesExpanded = !isSalesExpanded },
+                                                startPadding = 32.dp,
+                                                verticalPadding = 16.dp
+                                            )
                                             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                                            ShiftInfoRow(label = "  • Penjualan Tunai", value = formatNumberDisplay(cashSalesVal), startPadding = 48.dp, verticalPadding = 12.dp)
-                                            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
-
-                                            ShiftInfoRow(label = "  • Penjualan Non-Tunai (QRIS)", value = formatNumberDisplay(nonCashSalesVal), startPadding = 48.dp, verticalPadding = 12.dp)
-                                            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+                                            if (isSalesExpanded) {
+                                                DynamicPaymentBreakdownRows(
+                                                    paymentBreakdown = shiftToShow.paymentBreakdown,
+                                                    isCancellation = false,
+                                                    fallbackTunaiAmount = cashSalesVal,
+                                                    fallbackNonTunaiAmount = nonCashSalesVal,
+                                                    startPadding = 48.dp,
+                                                    verticalPadding = 12.dp
+                                                )
+                                            }
 
                                             ShiftInfoRow(label = "Kas Pengembalian", value = formatNumberDisplay(cashRefundVal), startPadding = 32.dp, verticalPadding = 16.dp)
                                             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                                            ShiftInfoRow(label = "Total Pembatalan", value = formatNumberDisplay(totalCanceledVal), startPadding = 32.dp, verticalPadding = 16.dp)
+                                            ExpandableShiftInfoRow(
+                                                label = "Total Pembatalan",
+                                                value = formatNumberDisplay(totalCanceledVal),
+                                                isExpanded = isCancellationExpanded,
+                                                onToggleExpand = { isCancellationExpanded = !isCancellationExpanded },
+                                                startPadding = 32.dp,
+                                                verticalPadding = 16.dp
+                                            )
                                             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                                            ShiftInfoRow(label = "  • Pembatalan Tunai", value = formatNumberDisplay(cancellationCashVal), startPadding = 48.dp, verticalPadding = 12.dp)
-                                            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
-
-                                            ShiftInfoRow(label = "  • Pembatalan Non-Tunai (QRIS)", value = formatNumberDisplay(nonCashCancellationVal), startPadding = 48.dp, verticalPadding = 12.dp)
-                                            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+                                            if (isCancellationExpanded) {
+                                                DynamicPaymentBreakdownRows(
+                                                    paymentBreakdown = shiftToShow.paymentBreakdown,
+                                                    isCancellation = true,
+                                                    fallbackTunaiAmount = cancellationCashVal,
+                                                    fallbackNonTunaiAmount = nonCashCancellationVal,
+                                                    startPadding = 48.dp,
+                                                    verticalPadding = 12.dp
+                                                )
+                                            }
 
                                             val netSalesVal = maxOf(0.0, totalSalesVal - totalCanceledVal)
                                             ShiftInfoRow(label = "Penjualan nett", value = formatNumberDisplay(netSalesVal), isItalic = true, startPadding = 32.dp, verticalPadding = 16.dp)
@@ -552,7 +585,11 @@ fun ShiftScreen(
                                             Button(
                                                 onClick = {
                                                     runWithBluetoothPermission {
-                                                        val shiftToShow = selectedShiftForDetail ?: shiftHistory.firstOrNull()
+                                                        val shiftToShow = if (selectedTabIndex == 1) {
+                                                            selectedShiftForDetail ?: shiftHistory.firstOrNull()
+                                                        } else {
+                                                            currentShift ?: selectedShiftForDetail ?: shiftHistory.firstOrNull()
+                                                        }
                                                         if (shiftViewModel.isShowPrintPreviewEnabled(context)) {
                                                             showCloseSalesReceiptDialog = true
                                                         } else if (shiftToShow != null) {
@@ -675,7 +712,11 @@ fun ShiftScreen(
 
     // Dialog Pratinjau Penutupan Penjualan (Pop-up Struk)
     if (showCloseSalesReceiptDialog) {
-        val shiftToShow = selectedShiftForDetail ?: currentShift
+        val shiftToShow = if (selectedTabIndex == 1) {
+            selectedShiftForDetail ?: shiftHistory.firstOrNull()
+        } else {
+            currentShift ?: selectedShiftForDetail ?: shiftHistory.firstOrNull()
+        }
         if (shiftToShow != null) {
             ShiftCloseSalesReceiptDialog(
                 shift = shiftToShow,
@@ -794,26 +835,53 @@ private fun MobileActiveShiftContent(
             val nonCashSalesVal = (totalSalesVal - cashSalesVal).coerceAtLeast(0.0)
             val nonCashCancellationVal = (totalCanceledVal - cancellationCashVal).coerceAtLeast(0.0)
 
-            ShiftInfoRow(label = "Total Penjualan", value = formatNumberDisplay(totalSalesVal), startPadding = 16.dp, verticalPadding = 14.dp)
+            var isSalesExpanded by remember { mutableStateOf(false) }
+            var isCancellationExpanded by remember { mutableStateOf(false) }
+
+            ExpandableShiftInfoRow(
+                label = "Total Penjualan",
+                value = formatNumberDisplay(totalSalesVal),
+                isExpanded = isSalesExpanded,
+                onToggleExpand = { isSalesExpanded = !isSalesExpanded },
+                startPadding = 16.dp,
+                verticalPadding = 14.dp
+            )
             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-            ShiftInfoRow(label = "  • Penjualan Tunai", value = formatNumberDisplay(cashSalesVal), startPadding = 28.dp, verticalPadding = 10.dp)
-            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
-
-            ShiftInfoRow(label = "  • Penjualan Non-Tunai (QRIS)", value = formatNumberDisplay(nonCashSalesVal), startPadding = 28.dp, verticalPadding = 10.dp)
-            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+            if (isSalesExpanded) {
+                DynamicPaymentBreakdownRows(
+                    paymentBreakdown = shift.paymentBreakdown,
+                    isCancellation = false,
+                    fallbackTunaiAmount = cashSalesVal,
+                    fallbackNonTunaiAmount = nonCashSalesVal,
+                    startPadding = 28.dp,
+                    verticalPadding = 10.dp
+                )
+            }
 
             ShiftInfoRow(label = "Kas Pengembalian", value = formatNumberDisplay(cashRefundVal), startPadding = 16.dp, verticalPadding = 14.dp)
             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-            ShiftInfoRow(label = "Total Pembatalan", value = formatNumberDisplay(totalCanceledVal), startPadding = 16.dp, verticalPadding = 14.dp)
+            ExpandableShiftInfoRow(
+                label = "Total Pembatalan",
+                value = formatNumberDisplay(totalCanceledVal),
+                isExpanded = isCancellationExpanded,
+                onToggleExpand = { isCancellationExpanded = !isCancellationExpanded },
+                startPadding = 16.dp,
+                verticalPadding = 14.dp
+            )
             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-            ShiftInfoRow(label = "  • Pembatalan Tunai", value = formatNumberDisplay(cancellationCashVal), startPadding = 28.dp, verticalPadding = 10.dp)
-            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
-
-            ShiftInfoRow(label = "  • Pembatalan Non-Tunai (QRIS)", value = formatNumberDisplay(nonCashCancellationVal), startPadding = 28.dp, verticalPadding = 10.dp)
-            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+            if (isCancellationExpanded) {
+                DynamicPaymentBreakdownRows(
+                    paymentBreakdown = shift.paymentBreakdown,
+                    isCancellation = true,
+                    fallbackTunaiAmount = cancellationCashVal,
+                    fallbackNonTunaiAmount = nonCashCancellationVal,
+                    startPadding = 28.dp,
+                    verticalPadding = 10.dp
+                )
+            }
 
             ShiftInfoRow(label = "Penjualan nett", value = formatNumberDisplay(netSalesVal), isItalic = true, startPadding = 16.dp, verticalPadding = 14.dp)
             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
@@ -1044,26 +1112,53 @@ private fun MobileShiftHistoryContent(
                     val nonCashSalesVal = (totalSalesVal - cashSalesVal).coerceAtLeast(0.0)
                     val nonCashCancellationVal = (totalCanceledVal - cancellationCashVal).coerceAtLeast(0.0)
 
-                    ShiftInfoRow(label = "Total Penjualan", value = formatNumberDisplay(totalSalesVal), startPadding = 16.dp, verticalPadding = 14.dp)
+                    var isSalesExpanded by remember { mutableStateOf(false) }
+                    var isCancellationExpanded by remember { mutableStateOf(false) }
+
+                    ExpandableShiftInfoRow(
+                        label = "Total Penjualan",
+                        value = formatNumberDisplay(totalSalesVal),
+                        isExpanded = isSalesExpanded,
+                        onToggleExpand = { isSalesExpanded = !isSalesExpanded },
+                        startPadding = 16.dp,
+                        verticalPadding = 14.dp
+                    )
                     HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                    ShiftInfoRow(label = "  • Penjualan Tunai", value = formatNumberDisplay(cashSalesVal), startPadding = 28.dp, verticalPadding = 10.dp)
-                    HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
-
-                    ShiftInfoRow(label = "  • Penjualan Non-Tunai (QRIS)", value = formatNumberDisplay(nonCashSalesVal), startPadding = 28.dp, verticalPadding = 10.dp)
-                    HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+                    if (isSalesExpanded) {
+                        DynamicPaymentBreakdownRows(
+                            paymentBreakdown = shiftToShow.paymentBreakdown,
+                            isCancellation = false,
+                            fallbackTunaiAmount = cashSalesVal,
+                            fallbackNonTunaiAmount = nonCashSalesVal,
+                            startPadding = 28.dp,
+                            verticalPadding = 10.dp
+                        )
+                    }
 
                     ShiftInfoRow(label = "Kas Pengembalian", value = formatNumberDisplay(cashRefundVal), startPadding = 16.dp, verticalPadding = 14.dp)
                     HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                    ShiftInfoRow(label = "Total Pembatalan", value = formatNumberDisplay(totalCanceledVal), startPadding = 16.dp, verticalPadding = 14.dp)
+                    ExpandableShiftInfoRow(
+                        label = "Total Pembatalan",
+                        value = formatNumberDisplay(totalCanceledVal),
+                        isExpanded = isCancellationExpanded,
+                        onToggleExpand = { isCancellationExpanded = !isCancellationExpanded },
+                        startPadding = 16.dp,
+                        verticalPadding = 14.dp
+                    )
                     HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                    ShiftInfoRow(label = "  • Pembatalan Tunai", value = formatNumberDisplay(cancellationCashVal), startPadding = 28.dp, verticalPadding = 10.dp)
-                    HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
-
-                    ShiftInfoRow(label = "  • Pembatalan Non-Tunai (QRIS)", value = formatNumberDisplay(nonCashCancellationVal), startPadding = 28.dp, verticalPadding = 10.dp)
-                    HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+                    if (isCancellationExpanded) {
+                        DynamicPaymentBreakdownRows(
+                            paymentBreakdown = shiftToShow.paymentBreakdown,
+                            isCancellation = true,
+                            fallbackTunaiAmount = cancellationCashVal,
+                            fallbackNonTunaiAmount = nonCashCancellationVal,
+                            startPadding = 28.dp,
+                            verticalPadding = 10.dp
+                        )
+                    }
 
                     ShiftInfoRow(label = "Penjualan nett", value = formatNumberDisplay(netSalesVal), isItalic = true, startPadding = 16.dp, verticalPadding = 14.dp)
                     HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
@@ -1285,29 +1380,29 @@ private fun ActiveShiftContent(
                 val nonCashSalesVal = (totalSalesVal - cashSalesVal).coerceAtLeast(0.0)
                 val nonCashCancellationVal = (totalCanceledVal - cancellationCashVal).coerceAtLeast(0.0)
 
-                ShiftInfoRow(
+                var isSalesExpanded by remember { mutableStateOf(false) }
+                var isCancellationExpanded by remember { mutableStateOf(false) }
+
+                ExpandableShiftInfoRow(
                     label = "Total Penjualan",
                     value = formatNumberDisplay(totalSalesVal),
+                    isExpanded = isSalesExpanded,
+                    onToggleExpand = { isSalesExpanded = !isSalesExpanded },
                     startPadding = 32.dp,
                     verticalPadding = 16.dp
                 )
                 HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                ShiftInfoRow(
-                    label = "  • Penjualan Tunai",
-                    value = formatNumberDisplay(cashSalesVal),
-                    startPadding = 48.dp,
-                    verticalPadding = 12.dp
-                )
-                HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
-
-                ShiftInfoRow(
-                    label = "  • Penjualan Non-Tunai (QRIS)",
-                    value = formatNumberDisplay(nonCashSalesVal),
-                    startPadding = 48.dp,
-                    verticalPadding = 12.dp
-                )
-                HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+                if (isSalesExpanded) {
+                    DynamicPaymentBreakdownRows(
+                        paymentBreakdown = shift.paymentBreakdown,
+                        isCancellation = false,
+                        fallbackTunaiAmount = cashSalesVal,
+                        fallbackNonTunaiAmount = nonCashSalesVal,
+                        startPadding = 48.dp,
+                        verticalPadding = 12.dp
+                    )
+                }
 
                 ShiftInfoRow(
                     label = "Kas Pengembalian",
@@ -1317,29 +1412,26 @@ private fun ActiveShiftContent(
                 )
                 HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                ShiftInfoRow(
+                ExpandableShiftInfoRow(
                     label = "Total Pembatalan",
                     value = formatNumberDisplay(totalCanceledVal),
+                    isExpanded = isCancellationExpanded,
+                    onToggleExpand = { isCancellationExpanded = !isCancellationExpanded },
                     startPadding = 32.dp,
                     verticalPadding = 16.dp
                 )
                 HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
-                ShiftInfoRow(
-                    label = "  • Pembatalan Tunai",
-                    value = formatNumberDisplay(cancellationCashVal),
-                    startPadding = 48.dp,
-                    verticalPadding = 12.dp
-                )
-                HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
-
-                ShiftInfoRow(
-                    label = "  • Pembatalan Non-Tunai (QRIS)",
-                    value = formatNumberDisplay(nonCashCancellationVal),
-                    startPadding = 48.dp,
-                    verticalPadding = 12.dp
-                )
-                HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+                if (isCancellationExpanded) {
+                    DynamicPaymentBreakdownRows(
+                        paymentBreakdown = shift.paymentBreakdown,
+                        isCancellation = true,
+                        fallbackTunaiAmount = cancellationCashVal,
+                        fallbackNonTunaiAmount = nonCashCancellationVal,
+                        startPadding = 48.dp,
+                        verticalPadding = 12.dp
+                    )
+                }
 
                 ShiftInfoRow(
                     label = "Penjualan nett",
@@ -1523,6 +1615,50 @@ private fun SummaryCashMovementCard(
                 color = if (isCashIn) Color(0xFF2E7D32) else Color(0xFFC62828)
             )
         }
+    }
+}
+
+@Composable
+private fun ExpandableShiftInfoRow(
+    label: String,
+    value: String,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    startPadding: Dp = 16.dp,
+    verticalPadding: Dp = 12.dp
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggleExpand() }
+            .padding(start = startPadding, end = 16.dp, top = verticalPadding, bottom = verticalPadding),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (isExpanded) "Sembunyikan detail" else "Tampilkan detail",
+                tint = AppPrimaryColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black
+            )
+        }
+        Text(
+            text = value,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.Black,
+            textAlign = TextAlign.End
+        )
     }
 }
 
@@ -1971,6 +2107,49 @@ private fun ShiftDetailDialog(
             }
         }
     )
+}
+
+@Composable
+private fun DynamicPaymentBreakdownRows(
+    paymentBreakdown: List<id.my.matahati.pos.model.PaymentBreakdownItem>?,
+    isCancellation: Boolean,
+    fallbackTunaiAmount: Double,
+    fallbackNonTunaiAmount: Double,
+    startPadding: Dp,
+    verticalPadding: Dp = 10.dp
+) {
+    if (!paymentBreakdown.isNullOrEmpty()) {
+        paymentBreakdown.forEach { item ->
+            val valToDisplay = if (isCancellation) kotlin.math.abs(item.voidAmount) else item.sales
+            val typeLabel = if (isCancellation) "Pembatalan" else "Penjualan"
+            val pmName = item.name.ifBlank { "Metode" }
+
+            ShiftInfoRow(
+                label = "  • $typeLabel $pmName",
+                value = formatNumberDisplay(valToDisplay),
+                startPadding = startPadding,
+                verticalPadding = verticalPadding
+            )
+            HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+        }
+    } else {
+        val typeLabel = if (isCancellation) "Pembatalan" else "Penjualan"
+        ShiftInfoRow(
+            label = "  • $typeLabel Tunai",
+            value = formatNumberDisplay(fallbackTunaiAmount),
+            startPadding = startPadding,
+            verticalPadding = verticalPadding
+        )
+        HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+
+        ShiftInfoRow(
+            label = "  • $typeLabel Non-Tunai",
+            value = formatNumberDisplay(fallbackNonTunaiAmount),
+            startPadding = startPadding,
+            verticalPadding = verticalPadding
+        )
+        HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+    }
 }
 
 private fun formatShiftDate(dateStr: String?): String {

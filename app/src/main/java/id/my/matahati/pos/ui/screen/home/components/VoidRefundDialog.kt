@@ -260,5 +260,3 @@ private fun ActionChoiceCard(
         }
     }
 }
-
-

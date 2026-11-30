@@ -81,6 +81,11 @@ interface ApiService {
         @Query("nid_outlet") outletId: Int? = null
     ): Response<id.my.matahati.pos.model.TaxSettingsResponse>
 
+    @GET("api/pos/pass-key-settings")
+    suspend fun getPassKeySettings(
+        @Query("nid_outlet") outletId: Int? = null
+    ): Response<id.my.matahati.pos.model.PassKeySettingsResponse>
+
     @GET("api/pos/order-types")
     suspend fun getOrderTypes(
         @Query("nid_outlet") outletId: Int? = null

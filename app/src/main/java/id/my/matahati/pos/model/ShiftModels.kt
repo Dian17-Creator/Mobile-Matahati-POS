@@ -79,7 +79,9 @@ data class PaymentBreakdownItem(
 typealias Shift = ShiftResponse
 
 fun ShiftResponse.getTotalCancellationAmount(): Double {
-    return kotlin.math.abs(this.totalCancellation ?: this.cancellationCash)
+    val breakdownVoidSum = this.paymentBreakdown?.sumOf { kotlin.math.abs(it.voidAmount) } ?: 0.0
+    val rawCancel = kotlin.math.abs(this.totalCancellation ?: this.cancellationCash)
+    return if (breakdownVoidSum > rawCancel) breakdownVoidSum else rawCancel
 }
 
 fun ShiftResponse.getCashCancellationAmount(): Double {

@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,7 +48,6 @@ fun ItemVoidRefundDialog(
             items.forEach { item ->
                 val detailId = item.id.toIntOrNull() ?: 0
                 if (detailId > 0 && item.qtyAvailable > 0) {
-                    // Default to 1 if initialTargetItem is selected, or 0/1
                     if (initialTargetItem != null && item.id == initialTargetItem.id) {
                         put(detailId, 1)
                     } else if (initialTargetItem == null) {
@@ -138,7 +136,7 @@ fun ItemVoidRefundDialog(
                 Surface(
                     color = Color(0xFFF9F9F9),
                     shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.LightGray.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, Color.LightGray.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 240.dp)
@@ -322,10 +320,11 @@ fun ItemVoidRefundDialog(
                         onClick = {
                             validationErrorMessage = null
                             showReasonError = false
+                            var isValid = true
 
                             if (reasonText.isBlank()) {
                                 showReasonError = true
-                                return@Button
+                                isValid = false
                             }
 
                             val selectedRequestItems = itemQuantities.entries
@@ -334,7 +333,7 @@ fun ItemVoidRefundDialog(
 
                             if (selectedRequestItems.isEmpty()) {
                                 validationErrorMessage = "Pilih minimal 1 item dengan qty > 0"
-                                return@Button
+                                isValid = false
                             }
 
                             // Validate max available qty
@@ -349,10 +348,12 @@ fun ItemVoidRefundDialog(
 
                             if (invalidQtyItem) {
                                 validationErrorMessage = "Jumlah Qty melebihi Qty yang tersedia"
-                                return@Button
+                                isValid = false
                             }
 
-                            onSubmit(selectedAction, selectedRequestItems, reasonText.trim())
+                            if (isValid) {
+                                onSubmit(selectedAction, selectedRequestItems, reasonText.trim())
+                            }
                         },
                         enabled = !isLoading,
                         shape = RoundedCornerShape(24.dp),

@@ -69,6 +69,7 @@ fun HomeScreen(
     outletName: String? = null,
     userOutlets: List<id.my.matahati.pos.model.OutletItem> = emptyList(),
     roleOwner: Boolean = false,
+    roleSpv: Boolean = false,
     roleCashier: Boolean = true,
     roleCaptain: Boolean = false,
     onLogout: () -> Unit = {},
@@ -127,6 +128,10 @@ fun HomeScreen(
     var showSettlePaymentDialog by remember { mutableStateOf(false) }
     var showItemVoidRefundDialog by remember { mutableStateOf(false) }
     var targetItemForVoidRefund by remember { mutableStateOf<id.my.matahati.pos.model.TransactionDetailModel?>(null) }
+    
+    // Pass Key Popup States
+    var showPassKeyPromptDialog by remember { mutableStateOf(false) }
+    var pendingPassKeyAction by remember { mutableStateOf<((String?) -> Unit)?>(null) }
     var selectedPaymentType by remember { mutableStateOf("Semua Tipe Pembayaran") }
     var selectedCustomer by remember { mutableStateOf<id.my.matahati.pos.model.Customer?>(null) }
     var showCustomerPanel by remember { mutableStateOf(false) }
@@ -2063,19 +2068,42 @@ fun HomeScreen(
     // =============================================================
     if (showCancelDialog) {
         CancelOrderDialog(
+            isLoading = viewModel.isSubmitting,
+            errorMessage = viewModel.transactionError,
             onDismiss = { showCancelDialog = false },
             onConfirm = { note ->
-                showCancelDialog = false
-                viewModel.submitCancelTransaction(
-                    context = context,
-                    cartItems = cartItems,
-                    orderType = orderType,
-                    selectedCustomer = selectedCustomer,
-                    cancelNote = note,
-                    nidOutlet = activeNidOutlet,
-                    orderNote = orderNote,
-                    isTaxExempt = taxCalculationResult.isTaxExempt
+                val doSubmit: (String?) -> Unit = { passKey ->
+                    viewModel.submitCancelTransaction(
+                        context = context,
+                        cartItems = cartItems,
+                        orderType = orderType,
+                        selectedCustomer = selectedCustomer,
+                        cancelNote = note,
+                        nidOutlet = activeNidOutlet,
+                        orderNote = orderNote,
+                        isTaxExempt = taxCalculationResult.isTaxExempt,
+                        passKey = passKey,
+                        onSuccess = {
+                            showPassKeyPromptDialog = false
+                            showCancelDialog = false
+                        }
+                    )
+                }
+
+                val isPassKeyReq = viewModel.isPassKeyRequired(
+                    isPaid = false,
+                    roleCashier = roleCashier,
+                    roleOwner = roleOwner,
+                    roleSpv = roleSpv
                 )
+
+                if (isPassKeyReq) {
+                    viewModel.clearPassKeyError()
+                    pendingPassKeyAction = doSubmit
+                    showPassKeyPromptDialog = true
+                } else {
+                    doSubmit(null)
+                }
             }
         )
     }
@@ -2345,41 +2373,63 @@ fun HomeScreen(
     }
 
     if (showVoidRefundDialog && selectedHistoryTransaction != null) {
+        val targetTrx = selectedHistoryTransaction!!
         VoidRefundDialog(
             isLoading = viewModel.isVoidRefundLoading,
             errorMessage = viewModel.voidRefundError,
             onSubmit = { actionType, reason ->
-                val targetTrx = selectedHistoryTransaction!!
-                val onSuccessHandler: (id.my.matahati.pos.model.TransactionData?) -> Unit = { updatedData ->
-                    showVoidRefundDialog = false
-                    val actionStatus = if (actionType == VoidRefundActionType.VOID) "VOID" else "REFUND"
-                    val updatedTrx = updatedData?.transaction ?: targetTrx.copy(
-                        status = actionStatus,
-                        cancelNote = reason
-                    )
-                    selectedHistoryTransaction = updatedTrx
+                val doSubmit: (String?) -> Unit = { passKey ->
+                    val onSuccessHandler: (id.my.matahati.pos.model.TransactionData?) -> Unit = { updatedData ->
+                        showPassKeyPromptDialog = false
+                        showVoidRefundDialog = false
+                        val actionStatus = if (actionType == VoidRefundActionType.VOID) "VOID" else "REFUND"
+                        val updatedTrx = updatedData?.transaction ?: targetTrx.copy(
+                            status = actionStatus,
+                            cancelNote = reason
+                        )
+                        selectedHistoryTransaction = updatedTrx
 
-                    // Refresh Shift Data secara realtime (Kas Pembatalan / Kas Pengembalian ter-update)
-                    shiftViewModel.checkCurrentShift(activeNidOutlet)
+                        // Refresh Shift Data secara realtime (Kas Pembatalan / Kas Pengembalian ter-update)
+                        shiftViewModel.checkCurrentShift(activeNidOutlet)
 
-                    val actionLabel = if (actionType == VoidRefundActionType.VOID) "dibatalkan" else "di-refund"
-                    android.widget.Toast.makeText(context, "Transaksi berhasil $actionLabel", android.widget.Toast.LENGTH_SHORT).show()
+                        val actionLabel = if (actionType == VoidRefundActionType.VOID) "dibatalkan" else "di-refund"
+                        android.widget.Toast.makeText(context, "Transaksi berhasil $actionLabel", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+
+                    if (actionType == VoidRefundActionType.VOID) {
+                        viewModel.voidTransaction(
+                            transactionId = targetTrx.id,
+                            note = reason,
+                            nidOutlet = activeNidOutlet,
+                            passKey = passKey,
+                            onSuccess = onSuccessHandler
+                        )
+                    } else {
+                        viewModel.refundTransaction(
+                            transactionId = targetTrx.id,
+                            note = reason,
+                            nidOutlet = activeNidOutlet,
+                            passKey = passKey,
+                            onSuccess = onSuccessHandler
+                        )
+                    }
                 }
 
-                if (actionType == VoidRefundActionType.VOID) {
-                    viewModel.voidTransaction(
-                        transactionId = targetTrx.id,
-                        note = reason,
-                        nidOutlet = activeNidOutlet,
-                        onSuccess = onSuccessHandler
-                    )
+                val statusUpper = targetTrx.status.trim().uppercase()
+                val isPaidTrx = statusUpper != "DRAFT" && statusUpper != "UNPAID" && statusUpper != "PENDING"
+                val isPassKeyReq = viewModel.isPassKeyRequired(
+                    isPaid = isPaidTrx,
+                    roleCashier = roleCashier,
+                    roleOwner = roleOwner,
+                    roleSpv = roleSpv
+                )
+
+                if (isPassKeyReq) {
+                    viewModel.clearPassKeyError()
+                    pendingPassKeyAction = doSubmit
+                    showPassKeyPromptDialog = true
                 } else {
-                    viewModel.refundTransaction(
-                        transactionId = targetTrx.id,
-                        note = reason,
-                        nidOutlet = activeNidOutlet,
-                        onSuccess = onSuccessHandler
-                    )
+                    doSubmit(null)
                 }
             },
             onDismiss = {
@@ -2399,43 +2449,80 @@ fun HomeScreen(
             initialTargetItem = targetItemForVoidRefund,
             onSubmit = { actionType, requestItems, reason ->
                 val targetTrx = selectedHistoryTransaction!!
-                val onSuccessHandler: (id.my.matahati.pos.model.TransactionData?) -> Unit = { updatedData ->
-                    showItemVoidRefundDialog = false
-                    targetItemForVoidRefund = null
+                val doSubmit: (String?) -> Unit = { passKey ->
+                    val onSuccessHandler: (id.my.matahati.pos.model.TransactionData?) -> Unit = { updatedData ->
+                        showPassKeyPromptDialog = false
+                        showItemVoidRefundDialog = false
+                        targetItemForVoidRefund = null
 
-                    if (updatedData?.transaction != null) {
-                        selectedHistoryTransaction = updatedData.transaction
+                        if (updatedData?.transaction != null) {
+                            selectedHistoryTransaction = updatedData.transaction
+                        }
+
+                        // Refresh Shift Data & History secara realtime
+                        shiftViewModel.checkCurrentShift(activeNidOutlet)
+
+                        val actionLabel = if (actionType == id.my.matahati.pos.ui.screen.home.components.VoidRefundActionType.VOID) "dibatalkan" else "di-refund"
+                        android.widget.Toast.makeText(context, "Item berhasil $actionLabel", android.widget.Toast.LENGTH_SHORT).show()
                     }
 
-                    // Refresh Shift Data & History secara realtime
-                    shiftViewModel.checkCurrentShift(activeNidOutlet)
-
-                    val actionLabel = if (actionType == id.my.matahati.pos.ui.screen.home.components.VoidRefundActionType.VOID) "dibatalkan" else "di-refund"
-                    android.widget.Toast.makeText(context, "Item berhasil $actionLabel", android.widget.Toast.LENGTH_SHORT).show()
+                    if (actionType == id.my.matahati.pos.ui.screen.home.components.VoidRefundActionType.VOID) {
+                        viewModel.voidItemTransaction(
+                            transactionId = targetTrx.id,
+                            items = requestItems,
+                            reason = reason,
+                            nidOutlet = activeNidOutlet,
+                            passKey = passKey,
+                            onSuccess = onSuccessHandler
+                        )
+                    } else {
+                        viewModel.refundItemTransaction(
+                            transactionId = targetTrx.id,
+                            items = requestItems,
+                            reason = reason,
+                            nidOutlet = activeNidOutlet,
+                            passKey = passKey,
+                            onSuccess = onSuccessHandler
+                        )
+                    }
                 }
 
-                if (actionType == id.my.matahati.pos.ui.screen.home.components.VoidRefundActionType.VOID) {
-                    viewModel.voidItemTransaction(
-                        transactionId = targetTrx.id,
-                        items = requestItems,
-                        reason = reason,
-                        nidOutlet = activeNidOutlet,
-                        onSuccess = onSuccessHandler
-                    )
+                val isPassKeyReq = viewModel.isPassKeyRequired(
+                    isPaid = true,
+                    roleCashier = roleCashier,
+                    roleOwner = roleOwner,
+                    roleSpv = roleSpv
+                )
+
+                if (isPassKeyReq) {
+                    viewModel.clearPassKeyError()
+                    pendingPassKeyAction = doSubmit
+                    showPassKeyPromptDialog = true
                 } else {
-                    viewModel.refundItemTransaction(
-                        transactionId = targetTrx.id,
-                        items = requestItems,
-                        reason = reason,
-                        nidOutlet = activeNidOutlet,
-                        onSuccess = onSuccessHandler
-                    )
+                    doSubmit(null)
                 }
             },
             onDismiss = {
                 if (!viewModel.isVoidRefundLoading) {
                     showItemVoidRefundDialog = false
                     targetItemForVoidRefund = null
+                }
+            }
+        )
+    }
+
+    if (showPassKeyPromptDialog) {
+        PassKeyDialog(
+            isLoading = viewModel.isSubmitting || viewModel.isVoidRefundLoading,
+            errorMessage = viewModel.transactionError ?: viewModel.voidRefundError,
+            onSubmit = { enteredPassKey ->
+                pendingPassKeyAction?.invoke(enteredPassKey)
+            },
+            onDismiss = {
+                if (!viewModel.isSubmitting && !viewModel.isVoidRefundLoading) {
+                    showPassKeyPromptDialog = false
+                    pendingPassKeyAction = null
+                    viewModel.clearPassKeyError()
                 }
             }
         )

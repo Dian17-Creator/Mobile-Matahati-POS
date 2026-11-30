@@ -53,12 +53,10 @@ class ShiftViewModel : ViewModel() {
 
     fun checkCurrentShift(outletId: String?, context: android.content.Context? = null, onResult: ((hasActiveShift: Boolean) -> Unit)? = null) {
         val parsedOutlet = outletId?.toIntOrNull() ?: 1
-        val category = context?.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
-            ?.getString("default_transaction_category", "ONLINE") ?: "ONLINE"
         isCurrentShiftLoading = true
         viewModelScope.launch {
             try {
-                val response = RetrofitClient.apiService.getCurrentShift(parsedOutlet, category = category)
+                val response = RetrofitClient.apiService.getCurrentShift(parsedOutlet, category = null)
                 if (response.isSuccessful) {
                     val body = response.body()
                     if (body?.success == true && body.data != null && body.data.status.uppercase() == "OPEN") {
@@ -215,14 +213,12 @@ class ShiftViewModel : ViewModel() {
 
     fun fetchShiftHistory(outletId: String?, date: String? = null, context: android.content.Context? = null) {
         val parsedOutlet = outletId?.toIntOrNull()
-        val category = context?.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
-            ?.getString("default_transaction_category", "ONLINE") ?: "ONLINE"
         isHistoryLoading = true
         shiftHistory.clear()
 
         viewModelScope.launch {
             try {
-                val response = RetrofitClient.apiService.getShiftHistory(parsedOutlet, date, category = category)
+                val response = RetrofitClient.apiService.getShiftHistory(parsedOutlet, date, category = null)
                 if (response.isSuccessful && response.body()?.success == true) {
                     val list = response.body()?.data
                     shiftHistory.clear()
