@@ -42,6 +42,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     var isShowPdfDialogEnabled by mutableStateOf(false)
         private set
 
+    var isKeepScreenOnEnabled by mutableStateOf(true)
+        private set
+
     var cartMenuStates = mutableStateMapOf<CartMenuItem, Boolean>()
 
     init {
@@ -66,6 +69,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         isConfirmOrderEnabled = prefs.getBoolean("confirm_order_before_payment", false)
         isShowPrintPreviewEnabled = prefs.getBoolean("show_print_preview", false)
         isShowPdfDialogEnabled = prefs.getBoolean("show_pdf_dialog", false)
+        isKeepScreenOnEnabled = prefs.getBoolean("keep_screen_on", true)
     }
 
     fun updateConfirmOrderEnabled(enabled: Boolean) {
@@ -81,6 +85,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun updateShowPdfDialogEnabled(enabled: Boolean) {
         isShowPdfDialogEnabled = enabled
         prefs.edit().putBoolean("show_pdf_dialog", enabled).apply()
+    }
+
+    fun updateKeepScreenOnEnabled(enabled: Boolean) {
+        isKeepScreenOnEnabled = enabled
+        prefs.edit().putBoolean("keep_screen_on", enabled).apply()
     }
 
     fun loadPrinters() {

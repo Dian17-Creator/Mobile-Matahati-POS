@@ -585,6 +585,8 @@ fun HomeScreen(
                                 onTableClick = { showTableInputDialog = true },
                                 onPesananClick = { viewModel.showPesananDialog = true },
                                 hasActivePesanan = viewModel.activeRealtimePesanan.isNotEmpty(),
+                                orderNote = orderNote,
+                                onRemarkClick = { showOrderNoteDialog = true },
                                 selectedRightTab = selectedRightTab,
                                 onRightTabSelected = { selectedRightTab = it },
                                 heldOrdersCount = viewModel.heldOrders.size,
@@ -2313,7 +2315,7 @@ fun HomeScreen(
             transactionNo = viewModel.currentPrintTransactionNo ?: viewModel.lastTransaction?.transaction?.transactionNo ?: "001",
             isPrinting = viewModel.isPrinting,
             onPrint = {
-                viewModel.printKitchenTickets(context, viewModel.receiptTickets)
+                viewModel.printKitchenTickets(context, viewModel.receiptTickets, orderNote)
             },
             onDismiss = {
                 viewModel.showSimulatedReceipt = false

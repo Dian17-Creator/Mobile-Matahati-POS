@@ -2,6 +2,7 @@ package id.my.matahati.pos
 
 import android.content.Context
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,12 +17,32 @@ import id.my.matahati.pos.ui.screen.login.LoginViewModel
 import id.my.matahati.pos.ui.theme.MobileMatahati_POSTheme
 
 class MainActivity : ComponentActivity() {
+    private var prefListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         val sharedPrefs = getSharedPreferences("pos_prefs", Context.MODE_PRIVATE)
         val gson = Gson()
+
+        val applyKeepScreenOn = {
+            val keepOn = sharedPrefs.getBoolean("keep_screen_on", true)
+            if (keepOn) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+
+        applyKeepScreenOn()
+
+        prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "keep_screen_on") {
+                applyKeepScreenOn()
+            }
+        }
+        sharedPrefs.registerOnSharedPreferenceChangeListener(prefListener)
 
         setContent {
             MobileMatahati_POSTheme {

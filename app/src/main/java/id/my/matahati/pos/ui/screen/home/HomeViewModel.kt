@@ -352,7 +352,8 @@ class HomeViewModel : ViewModel() {
                 savedOutletName = savedOutletName,
                 isOrderTypeSelected = isOrderTypeSelectedByUser,
                 paymentMethods = paymentMethods,
-                taxSetting = taxSetting
+                taxSetting = taxSetting,
+                autoCut = receiptPrinter?.autoCut ?: true
             )
             
             val result = connectionManager.printData(receiptPrinter, receiptBytes)
@@ -400,7 +401,8 @@ class HomeViewModel : ViewModel() {
                 discountAmount = discountAmount,
                 taxAmount = taxAmount,
                 paxCount = paxCount,
-                taxSetting = taxSetting
+                taxSetting = taxSetting,
+                autoCut = receiptPrinter?.autoCut ?: true
             )
 
             val result = connectionManager.printData(receiptPrinter, checkBytes)
@@ -444,7 +446,11 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    fun printKitchenTickets(context: android.content.Context, tickets: Map<String, List<id.my.matahati.pos.model.CartItem>>) {
+    fun printKitchenTickets(
+        context: android.content.Context,
+        tickets: Map<String, List<id.my.matahati.pos.model.CartItem>>,
+        orderNote: String? = null
+    ) {
         val repo = id.my.matahati.pos.data.repository.PrinterRepository(context)
         val printers = repo.getPrinters()
         
@@ -478,6 +484,7 @@ class HomeViewModel : ViewModel() {
             var anyFailure = false
             val errors = mutableListOf<String>()
             val trxNo = currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo ?: "001"
+            val noteToPrint = orderNote?.ifBlank { null } ?: lastTransaction?.transaction?.orderNote
             var isFirstStation = true
 
             tickets.forEach { (station, items) ->
@@ -496,7 +503,9 @@ class HomeViewModel : ViewModel() {
                                 repeat(repeatCount) {
                                     val labelBytes = formatter.formatBarItemLabel(
                                         item = item,
-                                        transactionNo = trxNo
+                                        transactionNo = trxNo,
+                                        orderNote = noteToPrint,
+                                        autoCut = targetPrinter.autoCut
                                     )
                                     combinedBarBytes.addAll(labelBytes.toList())
                                 }
@@ -510,7 +519,7 @@ class HomeViewModel : ViewModel() {
                             }
                         } else {
                             val singleStationTicket = mapOf(station to items)
-                            val bytes = formatter.formatKitchenTicket(singleStationTicket)
+                            val bytes = formatter.formatKitchenTicket(singleStationTicket, autoCut = targetPrinter.autoCut)
                             val result = connectionManager.printData(targetPrinter, bytes)
                             if (result.isFailure) {
                                 anyFailure = true
@@ -1899,7 +1908,7 @@ class HomeViewModel : ViewModel() {
             currentPrintType = if (type == "PERUBAHAN") "PERUBAHAN PESANAN" else "CETAK ULANG PESANAN"
             showKitchenPrintDialog = false
             if (context != null && !isShowPrintPreviewEnabled(context)) {
-                printKitchenTickets(context, receiptTickets)
+                printKitchenTickets(context, receiptTickets, lastTransaction?.transaction?.orderNote)
                 closeSimulatedReceipt(context, userName, outletName, onAutoFinishCheckout)
             } else {
                 showSimulatedReceipt = true

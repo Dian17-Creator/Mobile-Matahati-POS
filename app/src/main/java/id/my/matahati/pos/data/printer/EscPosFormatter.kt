@@ -34,7 +34,8 @@ class EscPosFormatter(private val cols: Int = 32) {
         savedOutletName: String? = null,
         isOrderTypeSelected: Boolean = true,
         paymentMethods: List<id.my.matahati.pos.model.PaymentMethod> = emptyList(),
-        taxSetting: id.my.matahati.pos.model.TaxSettingItem? = null
+        taxSetting: id.my.matahati.pos.model.TaxSettingItem? = null,
+        autoCut: Boolean = true
     ): ByteArray {
         val trx = data.transaction ?: return byteArrayOf()
         val details = data.details ?: emptyList()
@@ -230,7 +231,9 @@ class EscPosFormatter(private val cols: Int = 32) {
         
         // 12. Paper Feed & Cut
         out.addAll("\n\n\n\n\n".toByteArray().toList())
-        out.addAll(PAPER_CUT.toList())
+        if (autoCut) {
+            out.addAll(PAPER_CUT.toList())
+        }
 
         return out.toByteArray()
     }
@@ -244,7 +247,8 @@ class EscPosFormatter(private val cols: Int = 32) {
         discountAmount: Double = 0.0,
         taxAmount: Double = 0.0,
         paxCount: Int = 1,
-        taxSetting: id.my.matahati.pos.model.TaxSettingItem? = null
+        taxSetting: id.my.matahati.pos.model.TaxSettingItem? = null,
+        autoCut: Boolean = true
     ): ByteArray {
         val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID")).apply {
             maximumFractionDigits = 0
@@ -379,12 +383,17 @@ class EscPosFormatter(private val cols: Int = 32) {
 
         // 9. Paper Feed & Cut
         out.addAll("\n\n\n\n\n".toByteArray().toList())
-        out.addAll(PAPER_CUT.toList())
+        if (autoCut) {
+            out.addAll(PAPER_CUT.toList())
+        }
 
         return out.toByteArray()
     }
 
-    fun formatKitchenTicket(tickets: Map<String, List<CartItem>>): ByteArray {
+    fun formatKitchenTicket(
+        tickets: Map<String, List<CartItem>>,
+        autoCut: Boolean = true
+    ): ByteArray {
         val out = mutableListOf<Byte>()
 
         // Initialize
@@ -447,8 +456,10 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll("Waktu: $now\n".toByteArray().toList())
         
         // Paper Feed & Cut
-        out.addAll("\n\n\n\n\n".toByteArray().toList())
-        out.addAll(PAPER_CUT.toList())
+        out.addAll("\n\n".toByteArray().toList())
+        if (autoCut) {
+            out.addAll(PAPER_CUT.toList())
+        }
 
         return out.toByteArray()
     }
@@ -456,20 +467,27 @@ class EscPosFormatter(private val cols: Int = 32) {
     fun formatBarItemLabel(
         item: CartItem,
         transactionNo: String,
-        dateTimeStr: String? = null
+        orderNote: String? = null,
+        dateTimeStr: String? = null,
+        autoCut: Boolean = true
     ): ByteArray {
         val out = mutableListOf<Byte>()
         val now = dateTimeStr ?: SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")).format(java.util.Date())
         val cleanTrxNo = if (transactionNo.isNotBlank()) transactionNo else "001"
+        val cleanRemark = orderNote?.trim()?.ifBlank { null }
 
         // Initialize
         out.addAll(INIT.toList())
         out.addAll(FONT_A.toList())
         out.addAll(ALIGN_LEFT.toList())
 
-        // 1. Transaction / Order No (e.g. No: 001)
+        // 1. Remark / Transaction Header (e.g. No: Lantai 2 or No: )
         out.addAll(BOLD_ON.toList())
-        out.addAll("No: $cleanTrxNo\n".toByteArray().toList())
+        val headerLine = if (!cleanRemark.isNullOrBlank()) "No: $cleanRemark" else "No: "
+        val wrappedHeader = wrapText(headerLine, cols)
+        wrappedHeader.forEach { line ->
+            out.addAll("$line\n".toByteArray().toList())
+        }
         out.addAll(BOLD_OFF.toList())
 
         // 2. Product Name (Upcase / Bold)
@@ -492,14 +510,14 @@ class EscPosFormatter(private val cols: Int = 32) {
             }
         }
 
-        out.addAll("\n".toByteArray().toList())
-
         // 4. Date & Time
         out.addAll("$now\n".toByteArray().toList())
 
         // 5. Paper Feed & Cut
-        out.addAll("\n\n\n\n".toByteArray().toList())
-        out.addAll(PAPER_CUT.toList())
+        out.addAll("\n\n".toByteArray().toList())
+        if (autoCut) {
+            out.addAll(PAPER_CUT.toList())
+        }
 
         return out.toByteArray()
     }
@@ -617,7 +635,8 @@ class EscPosFormatter(private val cols: Int = 32) {
         items: List<id.my.matahati.pos.model.ProductSalesSummaryItem>,
         header: id.my.matahati.pos.model.ProductSalesSummaryHeader?,
         savedOutletName: String? = null,
-        apiDate: String? = null
+        apiDate: String? = null,
+        autoCut: Boolean = true
     ): ByteArray {
         val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID")).apply {
             maximumFractionDigits = 0
@@ -684,7 +703,9 @@ class EscPosFormatter(private val cols: Int = 32) {
         }
 
         out.addAll("\n\n\n\n\n".toByteArray().toList())
-        out.addAll(PAPER_CUT.toList())
+        if (autoCut) {
+            out.addAll(PAPER_CUT.toList())
+        }
 
         return out.toByteArray()
     }
@@ -692,7 +713,8 @@ class EscPosFormatter(private val cols: Int = 32) {
     fun formatShiftReceipt(
         shift: id.my.matahati.pos.model.ShiftResponse,
         savedOutletName: String? = null,
-        userName: String? = null
+        userName: String? = null,
+        autoCut: Boolean = true
     ): ByteArray {
         val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID")).apply {
             maximumFractionDigits = 0
@@ -814,7 +836,9 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll(BOLD_OFF.toList())
 
         out.addAll("\n\n\n\n\n".toByteArray().toList())
-        out.addAll(PAPER_CUT.toList())
+        if (autoCut) {
+            out.addAll(PAPER_CUT.toList())
+        }
 
         return out.toByteArray()
     }
@@ -822,7 +846,8 @@ class EscPosFormatter(private val cols: Int = 32) {
     fun formatDailySalesClosureReceipt(
         data: id.my.matahati.pos.ui.screen.report.DailySalesClosureData,
         savedOutletName: String? = null,
-        userName: String? = null
+        userName: String? = null,
+        autoCut: Boolean = true
     ): ByteArray {
         val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID")).apply {
             maximumFractionDigits = 0
@@ -921,7 +946,9 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll(BOLD_OFF.toList())
 
         out.addAll("\n\n\n\n\n".toByteArray().toList())
-        out.addAll(PAPER_CUT.toList())
+        if (autoCut) {
+            out.addAll(PAPER_CUT.toList())
+        }
 
         return out.toByteArray()
     }

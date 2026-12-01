@@ -110,7 +110,8 @@ class ProductSalesSummaryViewModel : ViewModel() {
                     items = itemsList,
                     header = summaryHeader,
                     savedOutletName = savedOutletName,
-                    apiDate = selectedDayApi
+                    apiDate = selectedDayApi,
+                    autoCut = receiptPrinter?.autoCut ?: true
                 )
 
                 val result = if (receiptPrinter != null) {
