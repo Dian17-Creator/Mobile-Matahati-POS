@@ -26,6 +26,8 @@ class EscPosFormatter(private val cols: Int = 32) {
     private val SIZE_NORMAL = byteArrayOf(GS, 0x21, 0x00)
     private val SIZE_DOUBLE = byteArrayOf(GS, 0x21, 0x11) // Double width & height
 
+    private val PAPER_CUT = byteArrayOf(GS, 0x56, 0x42, 0x03) // GS V 66 3 (Feed 3 lines & partial cut - Epson ESC/POS)
+
     fun formatReceipt(
         data: TransactionData,
         cashierName: String,
@@ -226,13 +228,9 @@ class EscPosFormatter(private val cols: Int = 32) {
             out.addAll("\n".toByteArray().toList())
         }
         
-        // 12. Paper Feed
+        // 12. Paper Feed & Cut
         out.addAll("\n\n\n\n\n".toByteArray().toList())
-
-        return out.toByteArray()
-        
-        // 10. Paper Feed
-        out.addAll("\n\n\n\n\n".toByteArray().toList())
+        out.addAll(PAPER_CUT.toList())
 
         return out.toByteArray()
     }
@@ -379,8 +377,9 @@ class EscPosFormatter(private val cols: Int = 32) {
             }
         }
 
-        // 9. Paper Feed
+        // 9. Paper Feed & Cut
         out.addAll("\n\n\n\n\n".toByteArray().toList())
+        out.addAll(PAPER_CUT.toList())
 
         return out.toByteArray()
     }
@@ -447,8 +446,9 @@ class EscPosFormatter(private val cols: Int = 32) {
         val now = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")).format(java.util.Date())
         out.addAll("Waktu: $now\n".toByteArray().toList())
         
-        // Paper Feed
+        // Paper Feed & Cut
         out.addAll("\n\n\n\n\n".toByteArray().toList())
+        out.addAll(PAPER_CUT.toList())
 
         return out.toByteArray()
     }
@@ -497,8 +497,9 @@ class EscPosFormatter(private val cols: Int = 32) {
         // 4. Date & Time
         out.addAll("$now\n".toByteArray().toList())
 
-        // 5. Paper Feed
+        // 5. Paper Feed & Cut
         out.addAll("\n\n\n\n".toByteArray().toList())
+        out.addAll(PAPER_CUT.toList())
 
         return out.toByteArray()
     }
@@ -683,6 +684,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         }
 
         out.addAll("\n\n\n\n\n".toByteArray().toList())
+        out.addAll(PAPER_CUT.toList())
 
         return out.toByteArray()
     }
@@ -812,6 +814,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll(BOLD_OFF.toList())
 
         out.addAll("\n\n\n\n\n".toByteArray().toList())
+        out.addAll(PAPER_CUT.toList())
 
         return out.toByteArray()
     }
@@ -918,6 +921,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll(BOLD_OFF.toList())
 
         out.addAll("\n\n\n\n\n".toByteArray().toList())
+        out.addAll(PAPER_CUT.toList())
 
         return out.toByteArray()
     }
