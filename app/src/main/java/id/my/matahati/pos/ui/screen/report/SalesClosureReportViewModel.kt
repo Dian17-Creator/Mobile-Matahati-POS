@@ -239,7 +239,8 @@ class SalesClosureReportViewModel : ViewModel() {
                 val printBytes = formatter.formatDailySalesClosureReceipt(
                     data = data,
                     savedOutletName = savedOutletName,
-                    userName = userName
+                    userName = userName,
+                    autoCut = receiptPrinter?.autoCut ?: true
                 )
 
                 val result = if (receiptPrinter != null) {

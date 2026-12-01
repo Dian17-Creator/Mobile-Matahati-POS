@@ -401,6 +401,48 @@ fun SettingsScreen(
                                 )
                             )
                         }
+
+                        HorizontalDivider(color = Color(0xFFEEEEEE))
+
+                        // Setting 4: Layar Selalu Menyala (Keep Screen On)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 16.dp)
+                            ) {
+                                Text(
+                                    text = "Layar Selalu Menyala",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = Color(0xFF212121)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Mencegah layar redup atau mati (sleep) saat aplikasi POS digunakan",
+                                    fontSize = 12.sp,
+                                    color = Color.Gray,
+                                    lineHeight = 16.sp
+                                )
+                            }
+
+                            Switch(
+                                checked = viewModel.isKeepScreenOnEnabled,
+                                onCheckedChange = { viewModel.updateKeepScreenOnEnabled(it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = SettingsBlue,
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = Color.LightGray
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -733,6 +775,19 @@ fun PrinterCard(
                             )
                         }
                     }
+
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (printer.autoCut) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                    ) {
+                        Text(
+                            text = if (printer.autoCut) "Auto-Cut ON" else "Auto-Cut OFF",
+                            color = if (printer.autoCut) Color(0xFF2E7D32) else Color(0xFFC62828),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -794,6 +849,7 @@ fun PrinterConfigDialog(
         mutableStateOf(if (initialPrinter?.type == PrinterType.TCP_IP) (initialPrinter.port?.toString() ?: "9100") else "9100") 
     }
     var copies by remember { mutableStateOf(initialPrinter?.copies ?: 1) }
+    var autoCut by remember { mutableStateOf(initialPrinter?.autoCut ?: true) }
     var showCopiesDialog by remember { mutableStateOf(false) }
 
     // Bluetooth selection
@@ -1001,6 +1057,30 @@ fun PrinterConfigDialog(
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Color.Gray)
                     }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Auto-Cut Switch Section
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Auto-Cut Nota", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.DarkGray)
+                        Text("Potong kertas/stiker otomatis setelah cetak", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    Switch(
+                        checked = autoCut,
+                        onCheckedChange = { autoCut = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = SettingsBlue
+                        )
+                    )
+                }
             }
         },
         confirmButton = {
@@ -1021,7 +1101,8 @@ fun PrinterConfigDialog(
                                 address = address,
                                 port = pPort,
                                 role = selectedRole,
-                                copies = copies
+                                copies = copies,
+                                autoCut = autoCut
                             )
                             onTestPrint(printerToTest)
                         }
@@ -1048,7 +1129,8 @@ fun PrinterConfigDialog(
                                     address = address,
                                     port = pPort,
                                     role = selectedRole,
-                                    copies = copies
+                                    copies = copies,
+                                    autoCut = autoCut
                                 )
                             )
                         }

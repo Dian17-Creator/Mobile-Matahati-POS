@@ -281,7 +281,8 @@ class ShiftViewModel : ViewModel() {
                 val printBytes = formatter.formatShiftReceipt(
                     shift = shift,
                     savedOutletName = savedOutletName,
-                    userName = userName
+                    userName = userName,
+                    autoCut = receiptPrinter?.autoCut ?: true
                 )
 
                 val result = if (receiptPrinter != null) {

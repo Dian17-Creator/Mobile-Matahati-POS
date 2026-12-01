@@ -51,6 +51,8 @@ fun OlseraHeaderBar(
     onTableClick: () -> Unit = {},
     onPesananClick: () -> Unit = {},
     hasActivePesanan: Boolean = false,
+    orderNote: String = "",
+    onRemarkClick: () -> Unit = {},
     selectedRightTab: String = "Produk",
     onRightTabSelected: (String) -> Unit = {},
     transactionCategory: String = "ONLINE",
@@ -103,7 +105,12 @@ fun OlseraHeaderBar(
                     showRedDot = hasActivePesanan,
                     onClick = onPesananClick
                 )
-                HeaderTabItem(label = "Remark", isSelected = false, onClick = {})
+                val remarkTabLabel = if (orderNote.isNotBlank()) "Remark ($orderNote)" else "Remark"
+                HeaderTabItem(
+                    label = remarkTabLabel,
+                    isSelected = orderNote.isNotBlank(),
+                    onClick = onRemarkClick
+                )
 
                 Spacer(modifier = Modifier.weight(1f))
 
