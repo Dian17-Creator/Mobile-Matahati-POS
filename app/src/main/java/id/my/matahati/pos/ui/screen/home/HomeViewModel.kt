@@ -115,13 +115,14 @@ class HomeViewModel : ViewModel() {
         currentUserId: String? = null,
         currentUserName: String? = null
     ) {
-        servedByUsers.clear()
         viewModelScope.launch {
             try {
                 val validOutlet = if (outletId != null && outletId > 0) outletId else 1
                 val response = RetrofitClient.apiService.getPosUsers(validOutlet)
                 if (response.isSuccessful && response.body()?.success == true) {
-                    servedByUsers.addAll(response.body()?.data ?: emptyList())
+                    val list = response.body()?.data ?: emptyList()
+                    servedByUsers.clear()
+                    servedByUsers.addAll(list)
                     
                     // Prioritize matching current logged-in user
                     val matchedUser = servedByUsers.find { posUser ->
@@ -1686,7 +1687,7 @@ class HomeViewModel : ViewModel() {
             nid = currentDraftId?.toIntOrNull(),
             nidCustomer = selectedCustomer?.id?.toIntOrNull(),
             nidOutlet = parsedOutlet,
-            nidUser = selectedServedBy?.id,
+            nidUser = selectedServedBy?.id ?: selectedServedBy?.nidUser,
             nidPayment = selectedPayment?.id,
             nidPaymentDual = selectedPaymentDual?.id,
             dpAmount = dpAmount,
