@@ -60,7 +60,24 @@ data class TransactionModel(
     @SerializedName("ndpp") val dpp: Double? = null,
     @SerializedName("reversals") val reversals: List<TransactionModel>? = null,
     @SerializedName("parent_transaction") val parentTransaction: TransactionModel? = null
-)
+) {
+    val isFullyReversed: Boolean
+        get() {
+            if (status.equals("VOID", ignoreCase = true) || status.equals("REFUND", ignoreCase = true) || status.equals("CANCELLED", ignoreCase = true)) {
+                return true
+            }
+            if (!reversals.isNullOrEmpty()) {
+                val hasFullReversal = reversals.any { rev ->
+                    rev.status.equals("VOID", ignoreCase = true) ||
+                    rev.status.equals("REFUND", ignoreCase = true) ||
+                    rev.transactionNo.endsWith("-VOID", ignoreCase = true) ||
+                    rev.transactionNo.endsWith("-REFUND", ignoreCase = true)
+                }
+                if (hasFullReversal) return true
+            }
+            return false
+        }
+}
 
 data class SalesPaymentItem(
     @SerializedName("nid") val id: Long? = null,
@@ -81,12 +98,22 @@ data class OutletModel(
 
 data class PosUserModel(
     @SerializedName("nid") val id: String = "",
+    @SerializedName("cname", alternate = ["name", "username", "cfullname", "cusername"]) val directName: String? = null,
     @SerializedName("user") val user: UserInternalModel? = null
-)
+) {
+    val name: String
+        get() {
+            val n1 = user?.name?.trim()
+            if (!n1.isNullOrBlank()) return n1
+            val n2 = directName?.trim()
+            if (!n2.isNullOrBlank()) return n2
+            return ""
+        }
+}
 
 data class UserInternalModel(
     @SerializedName("nid") val id: String = "",
-    @SerializedName("cname") val name: String = ""
+    @SerializedName("cname", alternate = ["name", "username", "cfullname", "cusername"]) val name: String = ""
 )
 
 data class TransactionDetailModel(

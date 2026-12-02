@@ -13,8 +13,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import id.my.matahati.pos.data.printer.EscPosFormatter
 import id.my.matahati.pos.data.printer.PrinterConnectionManager
 import id.my.matahati.pos.data.repository.PrinterRepository
+import id.my.matahati.pos.data.remote.RetrofitClient
 import id.my.matahati.pos.model.CartMenuItem
 import id.my.matahati.pos.model.LocalPrinter
+import id.my.matahati.pos.model.PosUser
 import id.my.matahati.pos.model.PrinterRole
 import id.my.matahati.pos.model.PrinterType
 import kotlinx.coroutines.launch
@@ -33,6 +35,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     var isTestingConnection by mutableStateOf(false)
     var testResultMessage by mutableStateOf<String?>(null)
 
+    // Operator States
+    val servedByUsers = mutableStateListOf<PosUser>()
+    var selectedServedBy by mutableStateOf<PosUser?>(null)
+    var showServedByDialog by mutableStateOf(false)
+
     var isConfirmOrderEnabled by mutableStateOf(false)
         private set
 
@@ -43,6 +50,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         private set
 
     var isKeepScreenOnEnabled by mutableStateOf(true)
+        private set
+
+    var defaultTransactionMode by mutableStateOf("OFFLINE")
         private set
 
     var cartMenuStates = mutableStateMapOf<CartMenuItem, Boolean>()
@@ -70,6 +80,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         isShowPrintPreviewEnabled = prefs.getBoolean("show_print_preview", false)
         isShowPdfDialogEnabled = prefs.getBoolean("show_pdf_dialog", false)
         isKeepScreenOnEnabled = prefs.getBoolean("keep_screen_on", true)
+        defaultTransactionMode = prefs.getString("default_transaction_mode", "OFFLINE") ?: "OFFLINE"
     }
 
     fun updateConfirmOrderEnabled(enabled: Boolean) {
@@ -90,6 +101,35 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun updateKeepScreenOnEnabled(enabled: Boolean) {
         isKeepScreenOnEnabled = enabled
         prefs.edit().putBoolean("keep_screen_on", enabled).apply()
+    }
+
+    fun updateDefaultTransactionMode(mode: String) {
+        defaultTransactionMode = mode.uppercase()
+        prefs.edit().putString("default_transaction_mode", mode.uppercase()).apply()
+    }
+
+    fun loadServedByUsers(outletId: Int?, currentUserId: String? = null, currentUserName: String? = null) {
+        viewModelScope.launch {
+            try {
+                val validOutlet = if (outletId != null && outletId > 0) outletId else 1
+                val response = RetrofitClient.apiService.getPosUsers(validOutlet)
+                if (response.isSuccessful && response.body()?.success == true) {
+                    val list = response.body()?.data ?: emptyList()
+                    servedByUsers.clear()
+                    servedByUsers.addAll(list)
+                    
+                    val matchedUser = servedByUsers.find { posUser ->
+                        (currentUserId != null && posUser.nidUser.toString() == currentUserId) ||
+                        (currentUserName != null && posUser.name.equals(currentUserName, ignoreCase = true))
+                    }
+                    if (selectedServedBy == null) {
+                        selectedServedBy = matchedUser ?: servedByUsers.firstOrNull()
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore error
+            }
+        }
     }
 
     fun loadPrinters() {

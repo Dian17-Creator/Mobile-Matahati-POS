@@ -97,6 +97,9 @@ fun HomeScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryId by remember { mutableStateOf("all") }
     var orderType by remember { mutableStateOf("") }
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isTabletScreen = configuration.screenWidthDp >= 600
+
     var showOrderTypeDialog by remember { mutableStateOf(false) }
     var selectedRightTab by remember { mutableStateOf("Produk") }
     var isPhoneCartView by remember { mutableStateOf(false) }
@@ -112,6 +115,8 @@ fun HomeScreen(
     var showCancelDialog by remember { mutableStateOf(false) }
     var orderNote by remember { mutableStateOf("") }
     var showOrderNoteDialog by remember { mutableStateOf(false) }
+    var orderRemark by remember { mutableStateOf("") }
+    var showOrderRemarkDialog by remember { mutableStateOf(false) }
     var validationWarningMessage by remember { mutableStateOf<String?>(null) }
     
     val today = remember { Calendar.getInstance().time }
@@ -205,6 +210,12 @@ fun HomeScreen(
             }
         } else {
             onPermissionGranted()
+        }
+    }
+
+    LaunchedEffect(userOutlets) {
+        if (userOutlets.isNotEmpty()) {
+            viewModel.loadTransactionCategoryFromPrefs(context, userOutlets)
         }
     }
 
@@ -343,26 +354,35 @@ fun HomeScreen(
             val isOnline = viewModel.isOnlineOrDeliveryOrderType(orderType)
             val deliveryPrice = if (product.isFoodDeliveryOrderType(orderType)) product.getPriceForOrderType(orderType) else null
             val existingIndex = cartItems.indexOfFirst { it.product.id == product.id }
+            var targetItem: CartItem? = null
             if (existingIndex >= 0) {
                 val item = cartItems[existingIndex]
                 if (isTrackStock && item.quantity + 1 > product.stock) {
                     android.widget.Toast.makeText(context, "Stok tidak mencukupi. Sisa stok: ${product.stock}", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
-                    cartItems[existingIndex] = item.copy(
+                    targetItem = item.copy(
                         quantity = item.quantity + 1,
                         isOnlineOrder = isOnline,
                         customDeliveryPrice = deliveryPrice,
                         orderType = orderType
                     )
+                    cartItems[existingIndex] = targetItem
                 }
             } else {
-                cartItems.add(CartItem(
+                targetItem = CartItem(
                     product = product,
                     quantity = 1,
                     isOnlineOrder = isOnline,
                     customDeliveryPrice = deliveryPrice,
                     orderType = orderType
-                ))
+                )
+                cartItems.add(targetItem)
+            }
+
+            // Otomatis buka detail item khusus tampilan Tablet
+            if (isTabletScreen && targetItem != null) {
+                selectedCartItem = targetItem
+                showEditDialog = true
             }
         }
     }
@@ -533,7 +553,7 @@ fun HomeScreen(
             drawerState = drawerState,
             drawerContent = {
                 SidebarDrawer(
-                    userName = userName,
+                    userName = viewModel.selectedServedBy?.name ?: userName,
                     roleOwner = roleOwner,
                     roleCashier = roleCashier,
                     roleCaptain = roleCaptain,
@@ -556,6 +576,10 @@ fun HomeScreen(
                     },
                     onNavigateToPengaturan = {
                         currentScreen = "pengaturan"
+                        coroutineScope.launch { drawerState.close() }
+                    },
+                    onNavigateToGantiOperator = {
+                        viewModel.showServedByDialog = true
                         coroutineScope.launch { drawerState.close() }
                     },
                     onLogout = onLogout,
@@ -585,8 +609,8 @@ fun HomeScreen(
                                 onTableClick = { showTableInputDialog = true },
                                 onPesananClick = { viewModel.showPesananDialog = true },
                                 hasActivePesanan = viewModel.activeRealtimePesanan.isNotEmpty(),
-                                orderNote = orderNote,
-                                onRemarkClick = { showOrderNoteDialog = true },
+                                remark = orderRemark,
+                                onRemarkClick = { showOrderRemarkDialog = true },
                                 selectedRightTab = selectedRightTab,
                                 onRightTabSelected = { selectedRightTab = it },
                                 heldOrdersCount = viewModel.heldOrders.size,
@@ -798,7 +822,8 @@ fun HomeScreen(
                                 id.my.matahati.pos.ui.screen.shift.ShiftScreen(
                                     shiftViewModel = shiftViewModel,
                                     nidOutlet = activeNidOutlet,
-                                    userName = userName,
+                                    userName = viewModel.selectedServedBy?.name ?: userName,
+                                    activeServedBy = viewModel.selectedServedBy,
                                     savedOutletName = activeOutletName,
                                     onMenuClick = {
                                         coroutineScope.launch {
@@ -851,6 +876,23 @@ fun HomeScreen(
                             }
                             "pengaturan" -> {
                                 id.my.matahati.pos.ui.screen.settings.SettingsScreen(
+                                    nidOutlet = activeNidOutlet,
+                                    userId = userId,
+                                    userName = viewModel.selectedServedBy?.name ?: userName,
+                                    activeServedBy = viewModel.selectedServedBy,
+                                    onOperatorChanged = { newOperator ->
+                                        viewModel.selectedServedBy = newOperator
+                                        val sharedPrefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
+                                        sharedPrefs.edit()
+                                            .putString("user_name", newOperator.name)
+                                            .putString("user_id", newOperator.nidUser.toString())
+                                            .apply()
+                                        viewModel.fetchData(activeNidOutlet)
+                                        viewModel.fetchProducts(activeNidOutlet)
+                                        viewModel.fetchHeldOrders(activeNidOutlet)
+                                        shiftViewModel.checkCurrentShift(activeNidOutlet, context, userId = newOperator.nidUser)
+                                        shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = null)
+                                    },
                                     modifier = Modifier.padding(innerPadding)
                                 )
                             }
@@ -889,6 +931,10 @@ fun HomeScreen(
                                                     showEditDialog = true
                                                 },
                                                 onDiscountClick = { showDiscountDialog = true },
+                                                onRemoveDiscountClick = {
+                                                    selectedVoucher = null
+                                                    manualDiscountInput = ""
+                                                },
                                                 onClearCart = { 
                                                     showCancelDialog = true
                                                 },
@@ -1981,6 +2027,49 @@ fun HomeScreen(
             onUserSelected = { user ->
                 viewModel.selectedServedBy = user
                 viewModel.showServedByDialog = false
+                val sharedPrefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
+                sharedPrefs.edit()
+                    .putString("user_name", user.name)
+                    .putString("user_id", user.nidUser.toString())
+                    .apply()
+                viewModel.fetchData(activeNidOutlet)
+                viewModel.fetchProducts(activeNidOutlet)
+                viewModel.fetchHeldOrders(activeNidOutlet)
+                shiftViewModel.checkCurrentShift(activeNidOutlet, context, userId = user.nidUser)
+                shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = null)
+            },
+            onVerifyPassword = { targetUser, password ->
+                try {
+                    val loginTarget = targetUser.email?.ifBlank { null } ?: targetUser.username.ifBlank { targetUser.name }
+                    if (loginTarget.isBlank()) {
+                        Pair(false, "Email atau username operator tidak valid")
+                    } else {
+                        val response = id.my.matahati.pos.data.remote.RetrofitClient.apiService.login(
+                            id.my.matahati.pos.model.LoginRequest(cemail = loginTarget, cpassword = password)
+                        )
+                        if (response.isSuccessful && response.body()?.success == true) {
+                            Pair(true, null)
+                        } else {
+                            val errBody = response.errorBody()?.string()
+                            var msg = if (!errBody.isNullOrBlank()) {
+                                try {
+                                    val json = org.json.JSONObject(errBody)
+                                    json.optString("message", "Kata sandi salah. Silakan coba lagi.")
+                                } catch (_: Exception) {
+                                    "Kata sandi salah. Silakan coba lagi."
+                                }
+                            } else {
+                                response.body()?.message ?: "Kata sandi salah. Silakan coba lagi."
+                            }
+                            if (msg.contains("SQLSTATE", ignoreCase = true) || msg.contains("Column not found", ignoreCase = true) || msg.contains("muser", ignoreCase = true)) {
+                                msg = "Kata sandi salah. Silakan coba lagi."
+                            }
+                            Pair(false, msg)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Pair(false, "Koneksi gagal: ${e.localizedMessage}")
+                }
             },
             onDismiss = { viewModel.showServedByDialog = false }
         )
@@ -2007,6 +2096,17 @@ fun HomeScreen(
             onSave = { newNote ->
                 orderNote = newNote
                 showOrderNoteDialog = false
+            }
+        )
+    }
+
+    if (showOrderRemarkDialog) {
+        OlseraRemarkDialog(
+            initialRemark = orderRemark,
+            onDismiss = { showOrderRemarkDialog = false },
+            onSave = { newRemark ->
+                orderRemark = newRemark
+                showOrderRemarkDialog = false
             }
         )
     }
@@ -2313,9 +2413,22 @@ fun HomeScreen(
         SimulatedReceiptDialog(
             tickets = viewModel.receiptTickets,
             transactionNo = viewModel.currentPrintTransactionNo ?: viewModel.lastTransaction?.transaction?.transactionNo ?: "001",
+            customerName = selectedCustomer?.name ?: viewModel.lastTransaction?.transaction?.customerName,
+            orderType = orderType.ifBlank { viewModel.lastTransaction?.transaction?.orderType ?: "" },
+            tableName = viewModel.selectedTable.ifBlank { viewModel.lastTransaction?.transaction?.tableName ?: "" },
+            orderNote = orderNote.ifBlank { viewModel.lastTransaction?.transaction?.orderNote },
             isPrinting = viewModel.isPrinting,
             onPrint = {
-                viewModel.printKitchenTickets(context, viewModel.receiptTickets, orderNote)
+                viewModel.printKitchenTickets(
+                    context = context,
+                    tickets = viewModel.receiptTickets,
+                    orderNote = orderNote,
+                    orderRemark = orderRemark,
+                    customerName = selectedCustomer?.name,
+                    orderType = orderType,
+                    tableName = viewModel.selectedTable.ifBlank { null },
+                    cashierName = viewModel.selectedServedBy?.name ?: userName
+                )
             },
             onDismiss = {
                 viewModel.showSimulatedReceipt = false

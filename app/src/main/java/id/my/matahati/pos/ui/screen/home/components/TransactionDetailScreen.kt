@@ -713,7 +713,7 @@ fun TransactionDetailScreen(
                                 )
                             }
 
-                            val canVoidRefund = statusUpper !in listOf("VOID", "REFUND", "CANCELLED", "CANCEL", "VOIDED", "REFUNDED")
+                            val canVoidRefund = statusUpper !in listOf("VOID", "REFUND", "CANCELLED", "CANCEL", "VOIDED", "REFUNDED") && !transaction.isFullyReversed
 
                             if (canVoidRefund) {
                                 if (onItemVoidRefundClick != null) {

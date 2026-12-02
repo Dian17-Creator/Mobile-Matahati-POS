@@ -10,15 +10,18 @@ data class BaseResponse<T>(
 
 data class OpenShiftRequest(
     @SerializedName("nid_outlet") val outletId: Int,
-    @SerializedName("nopening_cash") val openingCash: Double
+    @SerializedName("nopening_cash") val openingCash: Double,
+    @SerializedName("nid_user") val userId: Int? = null
 )
 
 data class CloseShiftRequest(
-    @SerializedName("nactual_cash") val actualCash: Double
+    @SerializedName("nactual_cash") val actualCash: Double,
+    @SerializedName("nid_user") val userId: Int? = null
 )
 
 data class CashMovementRequest(
-    @SerializedName("amount") val amount: Double
+    @SerializedName("amount") val amount: Double,
+    @SerializedName("nid_user") val userId: Int? = null
 )
 
 data class ShiftResponse(
@@ -52,7 +55,7 @@ data class ShiftResponse(
     
     @SerializedName("cstatus") val status: String,
 
-    @SerializedName("user") val user: UserInternalModel? = null,
+    @SerializedName("user") val user: PosUserModel? = null,
 
     // Field Opsional Laporan Penutupan
     @SerializedName("total_pax", alternate = ["guest_count", "pax_count", "total_guests", "ntotal_guests", "nvisitor", "total_visitors", "npax", "pax"]) val totalPax: Int? = null,
@@ -66,7 +69,13 @@ data class ShiftResponse(
     @SerializedName("offline_tax_total") val offlineTaxTotal: Double? = null,
     @SerializedName("online_sales_total") val onlineSalesTotal: Double? = null,
     @SerializedName("payment_breakdown") val paymentBreakdown: List<PaymentBreakdownItem>? = null
-)
+) {
+    val cashierName: String
+        get() {
+            val n = user?.name?.trim() ?: user?.user?.name?.trim()
+            return if (!n.isNullOrBlank()) n else ""
+        }
+}
 
 data class PaymentBreakdownItem(
     @SerializedName("name") val name: String = "",

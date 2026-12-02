@@ -146,8 +146,44 @@ class HomeViewModel : ViewModel() {
     val activeTaxSetting: id.my.matahati.pos.model.TaxSettingItem?
         get() = if (activeTransactionCategory.equals("ONLINE", ignoreCase = true)) onlineTaxSetting else offlineTaxSetting
 
-    fun loadTransactionCategoryFromPrefs(context: android.content.Context) {
-        // Skema transaksi sekarang dikendalikan otomatis oleh server (outletTransactionType)
+    fun loadTransactionCategoryFromPrefs(context: android.content.Context, userOutlets: List<id.my.matahati.pos.model.OutletItem> = emptyList()) {
+        if (userOutlets.isNotEmpty()) {
+            resolveAndSwitchOutletByMode(context, userOutlets)
+        }
+    }
+
+    fun resolveAndSwitchOutletByMode(context: android.content.Context, userOutlets: List<id.my.matahati.pos.model.OutletItem>) {
+        if (userOutlets.isEmpty()) return
+        val prefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
+        val tabletMode = prefs.getString("default_transaction_mode", "OFFLINE") ?: "OFFLINE"
+
+        val matchingOutlet = userOutlets.find { outlet ->
+            val tType = outlet.transactionType?.uppercase() ?: ""
+            if (tType.isNotBlank()) {
+                tType == tabletMode.uppercase()
+            } else {
+                if (tabletMode.equals("ONLINE", ignoreCase = true)) {
+                    outlet.name.contains("BLTR", ignoreCase = true) || outlet.name.contains("ONLINE", ignoreCase = true)
+                } else {
+                    !outlet.name.contains("BLTR", ignoreCase = true) && !outlet.name.contains("ONLINE", ignoreCase = true)
+                }
+            }
+        } ?: userOutlets.firstOrNull()
+
+        if (matchingOutlet != null && matchingOutlet.id != activeOutletId) {
+            val newOutletIdStr = matchingOutlet.id.toString()
+            val newOutletName = matchingOutlet.name
+            activeOutletId = matchingOutlet.id
+            prefs.edit()
+                .putString("nid_outlet", newOutletIdStr)
+                .putString("outlet_name", newOutletName)
+                .apply()
+            loadTaxSettings(matchingOutlet.id)
+            fetchProducts(newOutletIdStr)
+            loadOrderTypes(matchingOutlet.id)
+            fetchVouchers(matchingOutlet.id)
+            fetchPaymentMethods(matchingOutlet.id)
+        }
     }
 
     fun loadTaxSettings(outletId: Int?) {
@@ -449,7 +485,13 @@ class HomeViewModel : ViewModel() {
     fun printKitchenTickets(
         context: android.content.Context,
         tickets: Map<String, List<id.my.matahati.pos.model.CartItem>>,
-        orderNote: String? = null
+        orderNote: String? = null,
+        orderRemark: String? = null,
+        customerName: String? = null,
+        orderType: String? = null,
+        tableName: String? = null,
+        paxCount: Int = 1,
+        cashierName: String? = null
     ) {
         val repo = id.my.matahati.pos.data.repository.PrinterRepository(context)
         val printers = repo.getPrinters()
@@ -485,6 +527,10 @@ class HomeViewModel : ViewModel() {
             val errors = mutableListOf<String>()
             val trxNo = currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo ?: "001"
             val noteToPrint = orderNote?.ifBlank { null } ?: lastTransaction?.transaction?.orderNote
+            val finalCustName = customerName?.ifBlank { null } ?: lastTransaction?.transaction?.customerName
+            val finalOrderType = orderType?.ifBlank { null } ?: lastTransaction?.transaction?.orderType
+            val finalTableName = tableName?.ifBlank { null } ?: lastTransaction?.transaction?.tableName
+            val finalCashier = cashierName?.ifBlank { null } ?: selectedServedBy?.name ?: "-"
             var isFirstStation = true
 
             tickets.forEach { (station, items) ->
@@ -504,7 +550,7 @@ class HomeViewModel : ViewModel() {
                                     val labelBytes = formatter.formatBarItemLabel(
                                         item = item,
                                         transactionNo = trxNo,
-                                        orderNote = noteToPrint,
+                                        remark = orderRemark,
                                         autoCut = targetPrinter.autoCut
                                     )
                                     combinedBarBytes.addAll(labelBytes.toList())
@@ -519,7 +565,16 @@ class HomeViewModel : ViewModel() {
                             }
                         } else {
                             val singleStationTicket = mapOf(station to items)
-                            val bytes = formatter.formatKitchenTicket(singleStationTicket, autoCut = targetPrinter.autoCut)
+                            val bytes = formatter.formatKitchenTicket(
+                                tickets = singleStationTicket,
+                                transactionNo = trxNo,
+                                customerName = finalCustName,
+                                tableName = finalTableName,
+                                orderType = finalOrderType,
+                                paxCount = paxCount,
+                                orderNote = noteToPrint,
+                                autoCut = targetPrinter.autoCut
+                            )
                             val result = connectionManager.printData(targetPrinter, bytes)
                             if (result.isFailure) {
                                 anyFailure = true
@@ -1449,10 +1504,13 @@ class HomeViewModel : ViewModel() {
                 val payResponse = RetrofitClient.apiService.getPaymentMethods(targetOutletId)
                 if (payResponse.isSuccessful && payResponse.body()?.success == true) {
                     val dtos = payResponse.body()?.data ?: emptyList()
+                    val mappedList = dtos.map { it.toPaymentMethod() }
+                        .sortedWith(compareBy({ id.my.matahati.pos.ui.screen.home.components.getPaymentMethodPriorityRank(it.name) }, { it.name }))
+
                     val fetchedPayments = mutableListOf<PaymentMethod>(
                         PaymentMethod(id = "all", name = "Semua Tipe Pembayaran")
                     )
-                    fetchedPayments.addAll(dtos.map { it.toPaymentMethod() })
+                    fetchedPayments.addAll(mappedList)
                     paymentMethods.clear()
                     paymentMethods.addAll(fetchedPayments)
                 }
@@ -1800,6 +1858,7 @@ class HomeViewModel : ViewModel() {
 
     fun openKitchenPrintDialogFromHistory(context: android.content.Context, transaction: TransactionModel) {
         currentPrintTransactionNo = transaction.transactionNo
+        lastTransaction = TransactionData(transaction = transaction, details = transaction.details)
         val items = transaction.details?.map { detail ->
             // Try to find the original product to get the correct station name
             val originalProduct = products.find { it.id == detail.productId }

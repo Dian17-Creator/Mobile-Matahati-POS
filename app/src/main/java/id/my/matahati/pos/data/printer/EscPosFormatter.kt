@@ -392,6 +392,12 @@ class EscPosFormatter(private val cols: Int = 32) {
 
     fun formatKitchenTicket(
         tickets: Map<String, List<CartItem>>,
+        transactionNo: String? = null,
+        customerName: String? = null,
+        tableName: String? = null,
+        orderType: String? = null,
+        paxCount: Int = 1,
+        orderNote: String? = null,
         autoCut: Boolean = true
     ): ByteArray {
         val out = mutableListOf<Byte>()
@@ -399,63 +405,74 @@ class EscPosFormatter(private val cols: Int = 32) {
         // Initialize
         out.addAll(INIT.toList())
         out.addAll(FONT_A.toList())
-        
-        tickets.forEach { (station, items) ->
-            if (items.isEmpty()) return@forEach
 
-            // Station Header
-            out.addAll(ALIGN_CENTER.toList())
-            out.addAll(drawLine("-").toByteArray().toList())
-            out.addAll(BOLD_ON.toList())
-            out.addAll(SIZE_DOUBLE.toList())
-            out.addAll("$station\n".toByteArray().toList())
-            out.addAll(SIZE_NORMAL.toList())
-            out.addAll(BOLD_OFF.toList())
-            out.addAll(drawLine("-").toByteArray().toList())
-            out.addAll("\n".toByteArray().toList())
+        // 1. Customer Name Row
+        val cleanCust = customerName?.ifBlank { null } ?: "-"
+        out.addAll(ALIGN_LEFT.toList())
+        out.addAll("Pelanggan : $cleanCust\n".toByteArray().toList())
 
-            // Items
-            out.addAll(ALIGN_LEFT.toList())
+        // 2. Transaction No & Pax Row
+        val cleanTrx = if (!transactionNo.isNullOrBlank()) {
+            if (transactionNo.startsWith("#")) transactionNo else "#$transactionNo"
+        } else {
+            "#001"
+        }
+        val paxStr = "$paxCount Tamu"
+        out.addAll(drawTwoColumns(cleanTrx, paxStr).toByteArray().toList())
+
+        // 3. Item Header Separator
+        out.addAll(drawLine("-").toByteArray().toList())
+        out.addAll("item\n".toByteArray().toList())
+        out.addAll(drawLine("-").toByteArray().toList())
+
+        // 4. Order Type / Table Location (Centered)
+        val cleanOrderType = when {
+            orderType.isNullOrBlank() -> "DINE-IN"
+            orderType.uppercase().contains("TAKE") -> "TAKE-AWAY"
+            else -> orderType.uppercase()
+        }
+        val typeAndTable = if (!tableName.isNullOrBlank()) {
+            "$cleanOrderType ($tableName)"
+        } else {
+            cleanOrderType
+        }
+        out.addAll(ALIGN_CENTER.toList())
+        out.addAll("$typeAndTable\n\n".toByteArray().toList())
+
+        // 5. Items List
+        out.addAll(ALIGN_LEFT.toList())
+        tickets.forEach { (_, items) ->
             items.forEach { item ->
-                // Format: Qty x ProductName
-                val qtyPart = "${item.quantity} x "
-                val nameLines = wrapText(item.product.name, cols - qtyPart.length)
-                
                 out.addAll(BOLD_ON.toList())
-                out.addAll("$qtyPart${nameLines[0]}\n".toByteArray().toList())
-                for (i in 1 until nameLines.size) {
-                    out.addAll((" ".repeat(qtyPart.length) + nameLines[i] + "\n").toByteArray().toList())
-                }
+                out.addAll("${item.quantity}x ${item.product.name.uppercase()}\n".toByteArray().toList())
                 out.addAll(BOLD_OFF.toList())
 
-                if (item.product.isCombo && item.product.comboItems.isNotEmpty()) {
-                    item.product.comboItems.forEach { comboItem ->
-                        val totalChildQty = comboItem.qty * item.quantity
-                        out.addAll("  $totalChildQty x ${comboItem.name}\n".toByteArray().toList())
-                    }
-                }
-
                 if (!item.note.isNullOrBlank()) {
-                    val wrappedNote = wrapText("Note: ${item.note}", cols - 2)
-                    wrappedNote.forEach { line ->
-                        out.addAll("  $line\n".toByteArray().toList())
+                    out.addAll("Catatan\n".toByteArray().toList())
+                    val noteLines = item.note.lines()
+                    noteLines.forEach { line ->
+                        if (line.isNotBlank()) {
+                            out.addAll("${line.trim().uppercase()}\n".toByteArray().toList())
+                        }
                     }
                 }
                 out.addAll("\n".toByteArray().toList())
             }
-            
-            out.addAll("\n".toByteArray().toList())
         }
 
-        // Footer Separator
-        out.addAll(ALIGN_CENTER.toList())
-        out.addAll(drawLine("=").toByteArray().toList())
-        
-        // Date/Time for kitchen
-        val now = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")).format(java.util.Date())
-        out.addAll("Waktu: $now\n".toByteArray().toList())
-        
-        // Paper Feed & Cut
+        // 6. Footer Order Note (Multiline as entered)
+        if (!orderNote.isNullOrBlank()) {
+            out.addAll(BOLD_ON.toList())
+            val lines = orderNote.trim().lines()
+            lines.forEach { line ->
+                if (line.isNotBlank()) {
+                    out.addAll("${line.trim().uppercase()}\n".toByteArray().toList())
+                }
+            }
+            out.addAll(BOLD_OFF.toList())
+        }
+
+        // 7. Paper Feed & Auto Cut
         out.addAll("\n\n".toByteArray().toList())
         if (autoCut) {
             out.addAll(PAPER_CUT.toList())
@@ -467,14 +484,14 @@ class EscPosFormatter(private val cols: Int = 32) {
     fun formatBarItemLabel(
         item: CartItem,
         transactionNo: String,
-        orderNote: String? = null,
+        remark: String? = null,
         dateTimeStr: String? = null,
         autoCut: Boolean = true
     ): ByteArray {
         val out = mutableListOf<Byte>()
         val now = dateTimeStr ?: SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")).format(java.util.Date())
         val cleanTrxNo = if (transactionNo.isNotBlank()) transactionNo else "001"
-        val cleanRemark = orderNote?.trim()?.ifBlank { null }
+        val cleanRemark = remark?.trim()?.ifBlank { null }
 
         // Initialize
         out.addAll(INIT.toList())
