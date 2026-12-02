@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = viewModel()
 ) {
+    val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isTablet = configuration.screenWidthDp >= 600
 
@@ -839,6 +841,12 @@ fun SettingsScreen(
                             id.my.matahati.pos.model.LoginRequest(cemail = loginTarget, cpassword = password)
                         )
                         if (response.isSuccessful && response.body()?.success == true) {
+                            val newToken = response.body()?.data?.token
+                            if (!newToken.isNullOrBlank()) {
+                                id.my.matahati.pos.data.remote.RetrofitClient.authToken = newToken
+                                val sharedPrefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
+                                sharedPrefs.edit().putString("auth_token", newToken).apply()
+                            }
                             Pair(true, null)
                         } else {
                             val errBody = response.errorBody()?.string()

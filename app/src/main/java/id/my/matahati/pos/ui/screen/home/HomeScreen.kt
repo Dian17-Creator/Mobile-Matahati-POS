@@ -173,7 +173,7 @@ fun HomeScreen(
         val outletIdInt = targetOutlet.id
         viewModel.fetchData(newOutletIdStr)
         viewModel.fetchProducts(newOutletIdStr)
-        shiftViewModel.checkCurrentShift(newOutletIdStr)
+        shiftViewModel.checkCurrentShift(newOutletIdStr, context = context, userId = viewModel.selectedServedBy?.nidUser)
         viewModel.fetchHeldOrders(newOutletIdStr)
         viewModel.loadServedByUsers(outletIdInt, currentUserId = userId, currentUserName = userName)
         viewModel.startBackgroundPesananSync(context, newOutletIdStr)
@@ -272,7 +272,7 @@ fun HomeScreen(
         viewModel.loadServedByUsers(outletId, currentUserId = userId, currentUserName = userName)
         viewModel.fetchHeldOrders(activeNidOutlet)
         viewModel.startBackgroundPesananSync(context, activeNidOutlet)
-        shiftViewModel.checkCurrentShift(activeNidOutlet)
+        shiftViewModel.checkCurrentShift(activeNidOutlet, context = context, userId = viewModel.selectedServedBy?.nidUser)
     }
 
     LaunchedEffect(selectedCustomer?.id, activeNidOutlet) {
@@ -543,7 +543,7 @@ fun HomeScreen(
             val outletIdInt = targetOutlet.id
             viewModel.fetchData(newOutletIdStr)
             viewModel.fetchProducts(newOutletIdStr)
-            shiftViewModel.checkCurrentShift(newOutletIdStr)
+            shiftViewModel.checkCurrentShift(newOutletIdStr, context = context, userId = viewModel.selectedServedBy?.nidUser)
             viewModel.fetchHeldOrders(newOutletIdStr)
             viewModel.loadServedByUsers(outletIdInt, currentUserId = userId, currentUserName = userName)
             viewModel.startBackgroundPesananSync(context, newOutletIdStr)
@@ -882,6 +882,7 @@ fun HomeScreen(
                                     activeServedBy = viewModel.selectedServedBy,
                                     onOperatorChanged = { newOperator ->
                                         viewModel.selectedServedBy = newOperator
+                                        shiftViewModel.activeUserId = newOperator.nidUser
                                         val sharedPrefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
                                         sharedPrefs.edit()
                                             .putString("user_name", newOperator.name)
@@ -891,7 +892,7 @@ fun HomeScreen(
                                         viewModel.fetchProducts(activeNidOutlet)
                                         viewModel.fetchHeldOrders(activeNidOutlet)
                                         shiftViewModel.checkCurrentShift(activeNidOutlet, context, userId = newOperator.nidUser)
-                                        shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = null)
+                                        shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = newOperator.nidUser)
                                     },
                                     modifier = Modifier.padding(innerPadding)
                                 )
@@ -2026,6 +2027,7 @@ fun HomeScreen(
             selectedUser = viewModel.selectedServedBy,
             onUserSelected = { user ->
                 viewModel.selectedServedBy = user
+                shiftViewModel.activeUserId = user.nidUser
                 viewModel.showServedByDialog = false
                 val sharedPrefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
                 sharedPrefs.edit()
@@ -2036,7 +2038,7 @@ fun HomeScreen(
                 viewModel.fetchProducts(activeNidOutlet)
                 viewModel.fetchHeldOrders(activeNidOutlet)
                 shiftViewModel.checkCurrentShift(activeNidOutlet, context, userId = user.nidUser)
-                shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = null)
+                shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = user.nidUser)
             },
             onVerifyPassword = { targetUser, password ->
                 try {
@@ -2048,6 +2050,12 @@ fun HomeScreen(
                             id.my.matahati.pos.model.LoginRequest(cemail = loginTarget, cpassword = password)
                         )
                         if (response.isSuccessful && response.body()?.success == true) {
+                            val newToken = response.body()?.data?.token
+                            if (!newToken.isNullOrBlank()) {
+                                id.my.matahati.pos.data.remote.RetrofitClient.authToken = newToken
+                                val sharedPrefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
+                                sharedPrefs.edit().putString("auth_token", newToken).apply()
+                            }
                             Pair(true, null)
                         } else {
                             val errBody = response.errorBody()?.string()
