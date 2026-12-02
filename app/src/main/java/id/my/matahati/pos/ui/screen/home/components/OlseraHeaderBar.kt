@@ -51,7 +51,7 @@ fun OlseraHeaderBar(
     onTableClick: () -> Unit = {},
     onPesananClick: () -> Unit = {},
     hasActivePesanan: Boolean = false,
-    orderNote: String = "",
+    remark: String = "",
     onRemarkClick: () -> Unit = {},
     selectedRightTab: String = "Produk",
     onRightTabSelected: (String) -> Unit = {},
@@ -105,10 +105,10 @@ fun OlseraHeaderBar(
                     showRedDot = hasActivePesanan,
                     onClick = onPesananClick
                 )
-                val remarkTabLabel = if (orderNote.isNotBlank()) "Remark ($orderNote)" else "Remark"
+                val remarkTabLabel = if (remark.isNotBlank()) "Remark ($remark)" else "Remark"
                 HeaderTabItem(
                     label = remarkTabLabel,
-                    isSelected = orderNote.isNotBlank(),
+                    isSelected = remark.isNotBlank(),
                     onClick = onRemarkClick
                 )
 
@@ -222,29 +222,6 @@ fun TransaksiHeaderBar(
         ) {
             IconButton(onClick = onMenuClick) {
                 Icon(Icons.Default.Menu, "Menu", tint = Color.White)
-            }
-
-            // Online / Offline Status Badge
-            val isOnline = transactionCategory.equals("ONLINE", ignoreCase = true)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    imageVector = if (isOnline) Icons.Default.Cloud else Icons.Default.Storefront,
-                    contentDescription = if (isOnline) "Online" else "Offline",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (isOnline) "Online" else "Offline",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
             }
 
             Spacer(modifier = Modifier.weight(1f))

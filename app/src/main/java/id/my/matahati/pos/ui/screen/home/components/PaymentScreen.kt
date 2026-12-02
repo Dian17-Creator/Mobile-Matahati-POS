@@ -26,6 +26,45 @@ import id.my.matahati.pos.ui.theme.AppPrimaryColor
 import java.text.NumberFormat
 import java.util.Locale
 
+fun getPaymentMethodPriorityRank(name: String): Int {
+    val upperName = name.trim().uppercase()
+    return when {
+        // 1. Cash / Tunai / Kas
+        upperName.contains("CASH") || upperName.contains("TUNAI") || upperName == "KAS" -> 1
+
+        // 2. Qris / QR
+        upperName.contains("QRIS") || upperName.contains("QR") -> 2
+
+        // 3. Debit BCA / Debit
+        upperName.contains("DEBIT") -> 3
+
+        // 4. Shopee-Food / Shopee Food / Shopee
+        upperName.contains("SHOPEE") -> 4
+
+        // 5. Grab MH / Grab / GrabFood
+        upperName.contains("GRAB") -> 5
+
+        // 6. Go-Food / GoFood / Gojek
+        upperName.contains("GOFOOD") || upperName.contains("GO-FOOD") || upperName.contains("GO FOOD") || upperName.contains("GOJEK") -> 6
+
+        // 7. Transfer BCA / Transfer
+        upperName.contains("TRANSFER") -> 7
+
+        // --- BOTTOM SECTION ---
+        // 90. Bayar di tempat / COD
+        upperName.contains("BAYAR DI TEMPAT") || upperName.contains("COD") -> 90
+
+        // 91. Hutang / Bon / Piutang
+        upperName.contains("HUTANG") || upperName.contains("BON") || upperName.contains("PIUTANG") -> 91
+
+        // 92. Kredit BCA / Kredit
+        upperName.contains("KREDIT") -> 92
+
+        // Other methods (Middle section)
+        else -> 50
+    }
+}
+
 @Composable
 fun PaymentScreen(
     grandTotal: Double,
@@ -49,9 +88,10 @@ fun PaymentScreen(
     val isTablet = configuration.screenWidthDp >= 600
 
     val methods = paymentMethods.filter { it.id != "all" }.toMutableList()
-    if (methods.none { it.name.uppercase().contains("CASH") || it.name.uppercase().contains("TUNAI") }) {
+    if (methods.none { it.name.uppercase().contains("CASH") || it.name.uppercase().contains("TUNAI") || it.name.uppercase() == "KAS" }) {
         methods.add(0, PaymentMethod(id = "1", name = "CASH"))
     }
+    methods.sortWith(compareBy({ getPaymentMethodPriorityRank(it.name) }, { it.name }))
 
     val hasInitialDp = initialDpAmount != null && initialDpAmount > 0
 

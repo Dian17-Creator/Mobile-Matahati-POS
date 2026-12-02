@@ -6,7 +6,9 @@ data class OutletItem(
     @SerializedName("id")
     val id: Int,
     @SerializedName("name")
-    val name: String
+    val name: String,
+    @SerializedName("outlet_transaction_type", alternate = ["transaction_type", "type", "outlet_type", "ctransaction_type"])
+    val transactionType: String? = null
 )
 
 data class LoginResponse(

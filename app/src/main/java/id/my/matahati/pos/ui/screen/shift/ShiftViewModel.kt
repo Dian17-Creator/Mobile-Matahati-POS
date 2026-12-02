@@ -51,12 +51,12 @@ class ShiftViewModel : ViewModel() {
 
     var successMessage by mutableStateOf<String?>(null)
 
-    fun checkCurrentShift(outletId: String?, context: android.content.Context? = null, onResult: ((hasActiveShift: Boolean) -> Unit)? = null) {
+    fun checkCurrentShift(outletId: String?, context: android.content.Context? = null, userId: Int? = null, onResult: ((hasActiveShift: Boolean) -> Unit)? = null) {
         val parsedOutlet = outletId?.toIntOrNull() ?: 1
         isCurrentShiftLoading = true
         viewModelScope.launch {
             try {
-                val response = RetrofitClient.apiService.getCurrentShift(parsedOutlet, category = null)
+                val response = RetrofitClient.apiService.getCurrentShift(parsedOutlet, category = null, userId = userId)
                 if (response.isSuccessful) {
                     val body = response.body()
                     if (body?.success == true && body.data != null && body.data.status.uppercase() == "OPEN") {
@@ -80,7 +80,7 @@ class ShiftViewModel : ViewModel() {
         }
     }
 
-    fun openShift(outletId: String?, openingCashAmount: Double, onSuccess: (() -> Unit)? = null) {
+    fun openShift(outletId: String?, openingCashAmount: Double, userId: Int? = null, onSuccess: (() -> Unit)? = null) {
         if (openingCashAmount < 0) {
             errorMessage = "Kas awal tidak boleh bernilai negatif."
             return
@@ -94,7 +94,8 @@ class ShiftViewModel : ViewModel() {
             try {
                 val request = OpenShiftRequest(
                     outletId = parsedOutlet,
-                    openingCash = openingCashAmount
+                    openingCash = openingCashAmount,
+                    userId = userId
                 )
                 val response = RetrofitClient.apiService.openShift(request)
                 if (response.isSuccessful && response.body()?.success == true) {
@@ -113,11 +114,11 @@ class ShiftViewModel : ViewModel() {
         }
     }
 
-    fun startShift(outletId: String?, openingCashAmount: Double, onSuccess: (() -> Unit)? = null) {
-        openShift(outletId, openingCashAmount, onSuccess)
+    fun startShift(outletId: String?, openingCashAmount: Double, userId: Int? = null, onSuccess: (() -> Unit)? = null) {
+        openShift(outletId, openingCashAmount, userId, onSuccess)
     }
 
-    fun cashIn(amount: Double, outletId: String? = null, onSuccess: (() -> Unit)? = null) {
+    fun cashIn(amount: Double, outletId: String? = null, userId: Int? = null, onSuccess: (() -> Unit)? = null) {
         if (amount <= 0) {
             errorMessage = "Nominal harus lebih dari 0."
             return
@@ -128,12 +129,12 @@ class ShiftViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val request = CashMovementRequest(amount = amount)
+                val request = CashMovementRequest(amount = amount, userId = userId)
                 val response = RetrofitClient.apiService.cashIn(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = response.body()?.data
                     successMessage = "Kas Masuk berhasil dicatat."
-                    checkCurrentShift(outletId)
+                    checkCurrentShift(outletId, userId = userId)
                     onSuccess?.invoke()
                 } else {
                     val errStr = response.errorBody()?.string()
@@ -147,7 +148,7 @@ class ShiftViewModel : ViewModel() {
         }
     }
 
-    fun cashOut(amount: Double, outletId: String? = null, onSuccess: (() -> Unit)? = null) {
+    fun cashOut(amount: Double, outletId: String? = null, userId: Int? = null, onSuccess: (() -> Unit)? = null) {
         if (amount <= 0) {
             errorMessage = "Nominal harus lebih dari 0."
             return
@@ -158,12 +159,12 @@ class ShiftViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val request = CashMovementRequest(amount = amount)
+                val request = CashMovementRequest(amount = amount, userId = userId)
                 val response = RetrofitClient.apiService.cashOut(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = response.body()?.data
                     successMessage = "Kas Keluar berhasil dicatat."
-                    checkCurrentShift(outletId)
+                    checkCurrentShift(outletId, userId = userId)
                     onSuccess?.invoke()
                 } else {
                     val errStr = response.errorBody()?.string()
@@ -180,6 +181,7 @@ class ShiftViewModel : ViewModel() {
     fun closeShift(
         actualCashAmount: Double,
         outletId: String? = null,
+        userId: Int? = null,
         onSuccess: (() -> Unit)? = null
     ) {
         if (actualCashAmount < 0) {
@@ -192,12 +194,12 @@ class ShiftViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val request = CloseShiftRequest(actualCash = actualCashAmount)
+                val request = CloseShiftRequest(actualCash = actualCashAmount, userId = userId)
                 val response = RetrofitClient.apiService.closeShift(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = null
                     successMessage = "Shift berhasil ditutup."
-                    fetchShiftHistory(outletId)
+                    fetchShiftHistory(outletId, userId = userId)
                     onSuccess?.invoke()
                 } else {
                     val errStr = response.errorBody()?.string()
@@ -211,14 +213,14 @@ class ShiftViewModel : ViewModel() {
         }
     }
 
-    fun fetchShiftHistory(outletId: String?, date: String? = null, context: android.content.Context? = null) {
+    fun fetchShiftHistory(outletId: String?, date: String? = null, context: android.content.Context? = null, userId: Int? = null) {
         val parsedOutlet = outletId?.toIntOrNull()
         isHistoryLoading = true
         shiftHistory.clear()
 
         viewModelScope.launch {
             try {
-                val response = RetrofitClient.apiService.getShiftHistory(parsedOutlet, date, category = null)
+                val response = RetrofitClient.apiService.getShiftHistory(parsedOutlet, date, category = null, userId = userId)
                 if (response.isSuccessful && response.body()?.success == true) {
                     val list = response.body()?.data
                     shiftHistory.clear()

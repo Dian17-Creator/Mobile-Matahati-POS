@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BluetoothConnected
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lan
@@ -36,8 +37,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.my.matahati.pos.model.CartMenuItem
 import id.my.matahati.pos.model.LocalPrinter
+import id.my.matahati.pos.model.PosUser
 import id.my.matahati.pos.model.PrinterRole
 import id.my.matahati.pos.model.PrinterType
+import id.my.matahati.pos.ui.screen.home.components.ServedByDialog
 
 import id.my.matahati.pos.ui.theme.AppPrimaryColor
 
@@ -45,6 +48,11 @@ val SettingsBlue = AppPrimaryColor
 
 @Composable
 fun SettingsScreen(
+    nidOutlet: String? = null,
+    userId: String? = null,
+    userName: String? = null,
+    activeServedBy: PosUser? = null,
+    onOperatorChanged: ((PosUser) -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = viewModel()
 ) {
@@ -52,6 +60,14 @@ fun SettingsScreen(
     val isTablet = configuration.screenWidthDp >= 600
 
     val printers = viewModel.printers
+
+    LaunchedEffect(nidOutlet, activeServedBy) {
+        val outletIdInt = nidOutlet?.toIntOrNull()
+        viewModel.loadServedByUsers(outletIdInt, currentUserId = userId, currentUserName = userName)
+        if (activeServedBy != null) {
+            viewModel.selectedServedBy = activeServedBy
+        }
+    }
 
     // Handle permissions for Bluetooth
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -443,6 +459,121 @@ fun SettingsScreen(
                                 )
                             )
                         }
+
+                        HorizontalDivider(color = Color(0xFFEEEEEE))
+
+                        // Setting 5: Default Mode Transaksi POS (OFFLINE / ONLINE)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 16.dp)
+                            ) {
+                                Text(
+                                    text = "Default Mode Transaksi POS",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = Color(0xFF212121)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Atur mode transaksi bawaan saat perangkat ini digunakan (Otomatis bypass ke outlet sesuai mode)",
+                                    fontSize = 12.sp,
+                                    color = Color.Gray,
+                                    lineHeight = 16.sp
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .width(160.dp)
+                                    .height(36.dp)
+                                    .background(Color(0xFFF0F0F0), RoundedCornerShape(18.dp))
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                val isOffline = viewModel.defaultTransactionMode.equals("OFFLINE", ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .background(if (isOffline) SettingsBlue else Color.Transparent)
+                                        .clickable { viewModel.updateDefaultTransactionMode("OFFLINE") },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "OFFLINE",
+                                        color = if (isOffline) Color.White else Color.DarkGray,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+
+                                val isOnline = viewModel.defaultTransactionMode.equals("ONLINE", ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .background(if (isOnline) SettingsBlue else Color.Transparent)
+                                        .clickable { viewModel.updateDefaultTransactionMode("ONLINE") },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "ONLINE",
+                                        color = if (isOnline) Color.White else Color.DarkGray,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = Color(0xFFEEEEEE))
+
+                        // Setting 6: Ganti Operator
+                        val currentOperatorName = viewModel.selectedServedBy?.name ?: userName ?: "Kasir"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.showServedByDialog = true }
+                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 16.dp)
+                            ) {
+                                Text(
+                                    text = "Ganti Operator",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = Color(0xFF212121)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Operator aktif saat ini: $currentOperatorName",
+                                    fontSize = 12.sp,
+                                    color = SettingsBlue,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = "Ganti Operator",
+                                tint = Color.Gray
+                            )
+                        }
                     }
                 }
             }
@@ -687,6 +818,52 @@ fun SettingsScreen(
         ) {
             CircularProgressIndicator(color = Color.White)
         }
+    }
+
+    if (viewModel.showServedByDialog) {
+        ServedByDialog(
+            users = viewModel.servedByUsers,
+            selectedUser = viewModel.selectedServedBy,
+            onUserSelected = { user ->
+                viewModel.selectedServedBy = user
+                viewModel.showServedByDialog = false
+                onOperatorChanged?.invoke(user)
+            },
+            onVerifyPassword = { targetUser, password ->
+                try {
+                    val loginTarget = targetUser.email?.ifBlank { null } ?: targetUser.username.ifBlank { targetUser.name }
+                    if (loginTarget.isBlank()) {
+                        Pair(false, "Email atau username operator tidak valid")
+                    } else {
+                        val response = id.my.matahati.pos.data.remote.RetrofitClient.apiService.login(
+                            id.my.matahati.pos.model.LoginRequest(cemail = loginTarget, cpassword = password)
+                        )
+                        if (response.isSuccessful && response.body()?.success == true) {
+                            Pair(true, null)
+                        } else {
+                            val errBody = response.errorBody()?.string()
+                            var msg = if (!errBody.isNullOrBlank()) {
+                                try {
+                                    val json = org.json.JSONObject(errBody)
+                                    json.optString("message", "Kata sandi salah. Silakan coba lagi.")
+                                } catch (_: Exception) {
+                                    "Kata sandi salah. Silakan coba lagi."
+                                }
+                            } else {
+                                response.body()?.message ?: "Kata sandi salah. Silakan coba lagi."
+                            }
+                            if (msg.contains("SQLSTATE", ignoreCase = true) || msg.contains("Column not found", ignoreCase = true) || msg.contains("muser", ignoreCase = true)) {
+                                msg = "Kata sandi salah. Silakan coba lagi."
+                            }
+                            Pair(false, msg)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Pair(false, "Koneksi gagal: ${e.localizedMessage}")
+                }
+            },
+            onDismiss = { viewModel.showServedByDialog = false }
+        )
     }
 }
 

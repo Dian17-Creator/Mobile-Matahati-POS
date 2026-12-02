@@ -55,9 +55,24 @@ class MainActivity : ComponentActivity() {
                     LoginScreen(
                         viewModel = loginViewModel,
                         onLoginSuccess = { newToken, user ->
-                            val defaultOutletId = user.nidOutlet ?: user.outlets?.firstOrNull()?.id?.toString() ?: "1"
-                            val defaultOutletName = user.outletName ?: user.outlets?.firstOrNull()?.name ?: ""
-                            val outletsJson = gson.toJson(user.outlets ?: emptyList<OutletItem>())
+                            val tabletMode = sharedPrefs.getString("default_transaction_mode", "OFFLINE") ?: "OFFLINE"
+                            val userOutletsList = user.outlets ?: emptyList()
+                            val matchingOutlet = userOutletsList.find { outlet ->
+                                val tType = outlet.transactionType?.uppercase() ?: ""
+                                if (tType.isNotBlank()) {
+                                    tType == tabletMode.uppercase()
+                                } else {
+                                    if (tabletMode.equals("ONLINE", ignoreCase = true)) {
+                                        outlet.name.contains("BLTR", ignoreCase = true) || outlet.name.contains("ONLINE", ignoreCase = true)
+                                    } else {
+                                        !outlet.name.contains("BLTR", ignoreCase = true) && !outlet.name.contains("ONLINE", ignoreCase = true)
+                                    }
+                                }
+                            } ?: userOutletsList.firstOrNull()
+
+                            val defaultOutletId = matchingOutlet?.id?.toString() ?: user.nidOutlet ?: "1"
+                            val defaultOutletName = matchingOutlet?.name ?: user.outletName ?: ""
+                            val outletsJson = gson.toJson(userOutletsList)
 
                             sharedPrefs.edit()
                                 .putString("auth_token", newToken)

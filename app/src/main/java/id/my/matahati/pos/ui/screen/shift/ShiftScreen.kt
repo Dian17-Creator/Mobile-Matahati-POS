@@ -72,6 +72,7 @@ fun ShiftScreen(
     shiftViewModel: ShiftViewModel,
     nidOutlet: String?,
     userName: String? = null,
+    activeServedBy: id.my.matahati.pos.model.PosUser? = null,
     savedOutletName: String? = null,
     onMenuClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -131,17 +132,19 @@ fun ShiftScreen(
     var activeSelectedDayApi by remember { mutableStateOf(apiSdf.format(today)) }
     var selectedShiftForDetail by remember { mutableStateOf<ShiftResponse?>(null) }
 
+    val activeUserId = activeServedBy?.nidUser ?: activeServedBy?.id
+
     val currentShift = shiftViewModel.currentShift
     val shiftHistory = shiftViewModel.shiftHistory
     val selectedDetail = shiftViewModel.selectedShiftDetail
 
-    LaunchedEffect(nidOutlet) {
-        shiftViewModel.checkCurrentShift(nidOutlet, context = context)
+    LaunchedEffect(nidOutlet, activeUserId) {
+        shiftViewModel.checkCurrentShift(nidOutlet, context = context, userId = activeUserId)
     }
 
     LaunchedEffect(selectedTabIndex, activeSelectedDayApi, nidOutlet) {
         if (selectedTabIndex == 1) {
-            shiftViewModel.fetchShiftHistory(nidOutlet, date = activeSelectedDayApi, context = context)
+            shiftViewModel.fetchShiftHistory(nidOutlet, date = activeSelectedDayApi, context = context, userId = null)
         }
     }
 
@@ -246,7 +249,7 @@ fun ShiftScreen(
                         StartShiftContent(
                             isSubmitting = shiftViewModel.isSubmitting,
                             onStartShift = { amount ->
-                                shiftViewModel.openShift(nidOutlet, amount)
+                                shiftViewModel.openShift(nidOutlet, amount, userId = activeUserId)
                             }
                         )
                     } else {
@@ -476,7 +479,7 @@ fun ShiftScreen(
                                         val netCashMovement = cashInVal - cashOutVal
 
                                         val expectedCashVal = shiftToShow.getExpectedCashAmount()
-                                        val cashierName = shiftToShow.user?.name ?: userName ?: "-"
+                                        val cashierName = shiftToShow.cashierName.ifBlank { userName?.ifBlank { null } } ?: "-"
                                         val formattedOpenedAt = formatShiftDate(shiftToShow.openedAt)
 
                                         Column(
@@ -633,12 +636,14 @@ fun ShiftScreen(
                     shiftViewModel.cashIn(
                         amount = amount,
                         outletId = nidOutlet,
+                        userId = activeUserId,
                         onSuccess = { showCashMovementDialog = false }
                     )
                 } else {
                     shiftViewModel.cashOut(
                         amount = amount,
                         outletId = nidOutlet,
+                        userId = activeUserId,
                         onSuccess = { showCashMovementDialog = false }
                     )
                 }
@@ -657,6 +662,7 @@ fun ShiftScreen(
                 shiftViewModel.closeShift(
                     actualCashAmount = actualCash,
                     outletId = nidOutlet,
+                    userId = activeUserId,
                     onSuccess = { showCloseShiftDialog = false }
                 )
             }
@@ -1769,6 +1775,14 @@ private fun ShiftHistoryCard(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+
+            val cashierName = shift.cashierName.ifBlank { "Kasir" }
+            Text(
+                text = "Kasir: $cashierName",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = OlseraBlueHeader
+            )
 
             Text(
                 text = "Buka: ${formatShiftDate(shift.openedAt)}",

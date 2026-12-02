@@ -526,7 +526,12 @@ fun OlseraEditItemPanel(
                             color = OlseraTextLight
                         ),
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
+                        singleLine = false,
+                        minLines = 2,
+                        maxLines = 4,
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Default
+                        ),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent,

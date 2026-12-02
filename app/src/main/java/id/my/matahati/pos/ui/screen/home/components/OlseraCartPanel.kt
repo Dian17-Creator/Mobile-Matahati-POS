@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.GroupAdd
@@ -87,6 +88,7 @@ fun OlseraCartPanel(
     onDecreaseQuantity: (CartItem) -> Unit,
     onItemClick: (CartItem) -> Unit,
     onDiscountClick: () -> Unit = {},
+    onRemoveDiscountClick: () -> Unit = {},
     onClearCart: () -> Unit,
     onCheckoutClick: () -> Unit,
     onSendToKitchenClick: () -> Unit = {},
@@ -299,7 +301,7 @@ fun OlseraCartPanel(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -309,12 +311,28 @@ fun OlseraCartPanel(
                                         color = Color.Black,
                                         fontWeight = FontWeight.Bold
                                     )
-                                    Text(
-                                        text = "-${formatRawCurrency(discountAmount)}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFD32F2F)
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "-${formatRawCurrency(discountAmount)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFD32F2F)
+                                        )
+                                        IconButton(
+                                            onClick = onRemoveDiscountClick,
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Hapus Diskon",
+                                                tint = Color(0xFFD32F2F),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -491,11 +509,9 @@ fun OlseraCartPanel(
                 }
             }
 
-            // Big Green Pay Bar at the bottom (10.dp bottom spacing)
+            // Big Green Pay Bar at the bottom
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Surface(
                     color = OlseraGreenPay,

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -48,6 +49,7 @@ fun SidebarDrawer(
     onNavigateToShift: () -> Unit = {},
     onNavigateToLaporan: () -> Unit = {},
     onNavigateToPengaturan: () -> Unit = {},
+    onNavigateToGantiOperator: () -> Unit = {},
     outletName: String? = null,
     activeOutletId: String? = null,
     outlets: List<OutletItem> = emptyList(),
@@ -279,6 +281,15 @@ fun SidebarDrawer(
                 label = { Text("Pengaturan", fontWeight = FontWeight.SemiBold, fontSize = 15.sp) },
                 selected = currentScreen == "pengaturan",
                 onClick = onNavigateToPengaturan,
+                shape = RoundedCornerShape(4.dp),
+                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+            )
+
+            NavigationDrawerItem(
+                icon = { Icon(imageVector = Icons.Default.People, contentDescription = "Ganti Operator") },
+                label = { Text("Ganti Operator", fontWeight = FontWeight.SemiBold, fontSize = 15.sp) },
+                selected = false,
+                onClick = onNavigateToGantiOperator,
                 shape = RoundedCornerShape(4.dp),
                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
             )

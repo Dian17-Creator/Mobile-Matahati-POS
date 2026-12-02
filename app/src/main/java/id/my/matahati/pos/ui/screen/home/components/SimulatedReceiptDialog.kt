@@ -25,6 +25,11 @@ import java.util.Locale
 fun SimulatedReceiptDialog(
     tickets: Map<String, List<CartItem>>,
     transactionNo: String = "001",
+    customerName: String? = null,
+    paxCount: Int = 1,
+    orderType: String? = null,
+    tableName: String? = null,
+    orderNote: String? = null,
     onPrint: () -> Unit = {},
     isPrinting: Boolean = false,
     onDismiss: () -> Unit
@@ -133,8 +138,39 @@ fun SimulatedReceiptDialog(
                                         }
                                     }
                                 } else {
+                                    val cleanCust = customerName?.ifBlank { null } ?: "-"
+                                    val cleanTrx = if (!transactionNo.isNullOrBlank()) {
+                                        if (transactionNo.startsWith("#")) transactionNo else "#$transactionNo"
+                                    } else {
+                                        "#001"
+                                    }
+                                    val paxStr = "$paxCount Tamu"
+                                    val cleanOrderType = when {
+                                        orderType.isNullOrBlank() -> "DINE-IN"
+                                        orderType.uppercase().contains("TAKE") -> "TAKE-AWAY"
+                                        else -> orderType.uppercase()
+                                    }
+                                    val typeAndTable = if (!tableName.isNullOrBlank()) {
+                                        "$cleanOrderType ($tableName)"
+                                    } else {
+                                        cleanOrderType
+                                    }
+
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
+                                        text = "Pelanggan : $cleanCust",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(text = cleanTrx, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                        Text(text = paxStr, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                    }
+                                    Text(
                                         text = "--------------------------------",
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 12.sp,
@@ -142,17 +178,25 @@ fun SimulatedReceiptDialog(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     Text(
-                                        text = station,
+                                        text = "item",
                                         fontFamily = FontFamily.Monospace,
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
+                                        textAlign = TextAlign.Left,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     Text(
                                         text = "--------------------------------",
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 12.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text(
+                                        text = typeAndTable,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -161,7 +205,7 @@ fun SimulatedReceiptDialog(
                                     items.forEach { item ->
                                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                             Text(
-                                                text = "${item.quantity} x ${item.product.name}",
+                                                text = "${item.quantity}x ${item.product.name.uppercase()}",
                                                 fontFamily = FontFamily.Monospace,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold
@@ -170,12 +214,38 @@ fun SimulatedReceiptDialog(
                                                 val (cleanNote, _) = CartItem.parseNoteAndSentQty(item.note)
                                                 if (cleanNote.isNotBlank()) {
                                                     Text(
-                                                        text = "Note: $cleanNote",
+                                                        text = "Catatan",
                                                         fontFamily = FontFamily.Monospace,
                                                         fontSize = 11.sp,
                                                         color = Color.DarkGray
                                                     )
+                                                    cleanNote.lines().forEach { line ->
+                                                        if (line.isNotBlank()) {
+                                                            Text(
+                                                                text = line.trim().uppercase(),
+                                                                fontFamily = FontFamily.Monospace,
+                                                                fontSize = 11.sp,
+                                                                color = Color.DarkGray
+                                                            )
+                                                        }
+                                                    }
                                                 }
+                                            }
+                                        }
+                                    }
+
+                                    if (!orderNote.isNullOrBlank()) {
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        orderNote.trim().lines().forEach { line ->
+                                            if (line.isNotBlank()) {
+                                                Text(
+                                                    text = line.trim().uppercase(),
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    textAlign = TextAlign.Left,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
                                             }
                                         }
                                     }

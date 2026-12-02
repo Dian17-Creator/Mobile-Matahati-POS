@@ -52,5 +52,19 @@ data class TopProductGroup(
     val qty: Int = 0,
     
     @SerializedName("total")
+    val total: Double = 0.0,
+
+    @SerializedName("items", alternate = ["products", "details"])
+    val items: List<TopProductItem> = emptyList()
+)
+
+data class TopProductItem(
+    @SerializedName("name")
+    val name: String = "",
+    
+    @SerializedName("qty")
+    val qty: Int = 0,
+    
+    @SerializedName("total")
     val total: Double = 0.0
 )

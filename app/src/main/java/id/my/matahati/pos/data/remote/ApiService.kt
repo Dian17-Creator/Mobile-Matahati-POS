@@ -121,7 +121,8 @@ interface ApiService {
     @GET("api/shifts/current")
     suspend fun getCurrentShift(
         @Query("nid_outlet") outletId: Int,
-        @Query("ctransaction_category") category: String? = null
+        @Query("ctransaction_category") category: String? = null,
+        @Query("nid_user") userId: Int? = null
     ): Response<BaseResponse<ShiftResponse>>
 
     @POST("api/shifts/open")
@@ -149,7 +150,8 @@ interface ApiService {
         @Query("nid_outlet") outletId: Int?,
         @Query("date") date: String? = null,
         @Query("per_page") perPage: Int = 15,
-        @Query("ctransaction_category") category: String? = null
+        @Query("ctransaction_category") category: String? = null,
+        @Query("nid_user") userId: Int? = null
     ): Response<BaseResponse<List<ShiftResponse>>>
 
     @GET("api/pos/transactions/{id}")
