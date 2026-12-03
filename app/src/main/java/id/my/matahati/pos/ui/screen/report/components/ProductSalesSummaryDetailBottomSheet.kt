@@ -181,17 +181,17 @@ fun ProductSalesSummaryDetailBottomSheet(
                             Spacer(modifier = Modifier.height(16.dp))
 
                             Text(
-                                text = "Tidak ada transaksi ditemukan",
+                                text = if (errorMessage != null) "Gagal Memuat Laporan" else "Tidak ada transaksi ditemukan",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF424242),
+                                color = if (errorMessage != null) Color.Red else Color(0xFF424242),
                                 textAlign = TextAlign.Center
                             )
 
                             Spacer(modifier = Modifier.height(8.dp))
 
                             Text(
-                                text = "Tidak ada transaksi untuk tanggal yang dipilih",
+                                text = errorMessage ?: "Tidak ada transaksi untuk tanggal yang dipilih",
                                 fontSize = 14.sp,
                                 color = Color(0xFF757575),
                                 textAlign = TextAlign.Center

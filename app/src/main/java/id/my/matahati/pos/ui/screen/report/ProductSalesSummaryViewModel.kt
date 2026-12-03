@@ -59,38 +59,150 @@ class ProductSalesSummaryViewModel : ViewModel() {
         showReceiptPreview = false
     }
 
-    fun fetchSummary(apiDate: String, nidOutlet: String? = null, context: android.content.Context? = null) {
+    fun fetchSummary(apiDate: String, nidOutlet: String? = null, context: Context? = null) {
         viewModelScope.launch {
             isLoading = true
             errorMessage = null
             try {
                 val outletIdInt = nidOutlet?.toIntOrNull()
-                val category = context?.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
+                val category = context?.getSharedPreferences("pos_prefs", Context.MODE_PRIVATE)
                     ?.getString("default_transaction_category", "ONLINE") ?: "ONLINE"
 
-                val response = RetrofitClient.apiService.getProductSalesSummary(
-                    dateFrom = apiDate,
-                    outletId = outletIdInt,
-                    category = category
-                )
+                var loadedFromEndpoint = false
 
-                if (response.isSuccessful && response.body() != null) {
-                    val body = response.body()!!
-                    if (body.success && body.data != null) {
-                        summaryHeader = body.data.summary
-                        itemsList = body.data.items
-                    } else {
-                        errorMessage = body.message ?: "Gagal mengambil ringkasan penjualan produk"
+                // 1. Coba panggil endpoint resmi ringkasan produk
+                try {
+                    val response = RetrofitClient.apiService.getProductSalesSummary(
+                        dateFrom = apiDate,
+                        dateTo = apiDate,
+                        outletId = outletIdInt,
+                        category = category
+                    )
+
+                    if (response.isSuccessful && response.body() != null) {
+                        val body = response.body()!!
+                        if (body.success && body.data != null && body.data.items.isNotEmpty()) {
+                            summaryHeader = body.data.summary
+                            itemsList = body.data.items
+                            loadedFromEndpoint = true
+                        }
                     }
-                } else {
-                    val errText = response.errorBody()?.string()
-                    errorMessage = "Gagal mengambil data (${response.code()}): $errText"
+                } catch (_: Exception) {
+                    // Abaikan exception untuk mengaktifkan fallback kalkulasi realtime di bawah
+                }
+
+                // 2. Jika endpoint backend menolak / error / data kosong (karena shift belum close),
+                // Lakukan kalkulasi REAL-TIME kumulatif dari seluruh transaksi hari tersebut!
+                if (!loadedFromEndpoint) {
+                    fetchRealtimeProductSummaryFromTransactions(
+                        apiDate = apiDate,
+                        outletId = nidOutlet,
+                        category = category
+                    )
                 }
             } catch (e: Exception) {
                 errorMessage = "Terjadi kesalahan jaringan: ${e.localizedMessage}"
             } finally {
                 isLoading = false
             }
+        }
+    }
+
+    private suspend fun fetchRealtimeProductSummaryFromTransactions(
+        apiDate: String,
+        outletId: String?,
+        category: String
+    ) {
+        val txResponse = RetrofitClient.apiService.getTransactions(
+            startDate = apiDate,
+            endDate = apiDate,
+            outletId = outletId,
+            category = category
+        )
+
+        if (txResponse.isSuccessful && txResponse.body() != null && txResponse.body()!!.success) {
+            val transactions = txResponse.body()!!.data ?: emptyList()
+
+            // Filter transaksi valid (bukan VOID / CANCELLED / REFUND)
+            val validTransactions = transactions.filter { t ->
+                !t.isFullyReversed &&
+                        !t.status.equals("CANCELLED", ignoreCase = true) &&
+                        !t.status.equals("VOID", ignoreCase = true) &&
+                        !t.status.equals("REFUND", ignoreCase = true)
+            }
+
+            data class TempItem(
+                val productId: Long,
+                val productName: String,
+                val categoryName: String,
+                val price: Double,
+                var soldQty: Int,
+                var totalSales: Double
+            )
+
+            val productMap = mutableMapOf<String, TempItem>()
+
+            validTransactions.forEach { tx ->
+                tx.details?.forEach { detail ->
+                    val netQty = detail.qtyAvailable
+                    if (netQty > 0) {
+                        val price = detail.price.toDoubleOrNull() ?: 0.0
+                        val subtotal = detail.subtotal.toDoubleOrNull() ?: (price * netQty)
+                        val pId = detail.productId.toLongOrNull() ?: 0L
+                        val pName = detail.productName.ifBlank { "Produk Tanpa Nama" }
+                        val key = if (pId > 0) "ID_$pId" else "NAME_$pName"
+
+                        val existing = productMap[key]
+                        if (existing != null) {
+                            existing.soldQty += netQty
+                            existing.totalSales += subtotal
+                        } else {
+                            productMap[key] = TempItem(
+                                productId = pId,
+                                productName = pName,
+                                categoryName = "",
+                                price = price,
+                                soldQty = netQty,
+                                totalSales = subtotal
+                            )
+                        }
+                    }
+                }
+            }
+
+            val items = productMap.values.map {
+                ProductSalesSummaryItem(
+                    productId = it.productId,
+                    productName = it.productName,
+                    categoryName = it.categoryName,
+                    price = it.price,
+                    soldQty = it.soldQty,
+                    totalSales = it.totalSales
+                )
+            }.sortedByDescending { it.soldQty }
+
+            val grandTotalQty = items.sumOf { it.soldQty }
+            val grandTotalSales = items.sumOf { it.totalSales }
+
+            summaryHeader = ProductSalesSummaryHeader(
+                grandTotalQty = grandTotalQty,
+                grandTotalSales = grandTotalSales
+            )
+            itemsList = items
+            errorMessage = null
+        } else {
+            val errText = txResponse.errorBody()?.string()
+            errorMessage = parseErrorMessage(errText, txResponse.code())
+        }
+    }
+
+    private fun parseErrorMessage(errorBody: String?, statusCode: Int): String {
+        if (errorBody.isNullOrBlank()) return "Gagal mengambil data ($statusCode)"
+        return try {
+            val json = org.json.JSONObject(errorBody)
+            json.optString("message", "Gagal mengambil data ($statusCode)")
+        } catch (_: Exception) {
+            "Gagal mengambil data ($statusCode)"
         }
     }
 
