@@ -143,11 +143,21 @@ class ProductSalesSummaryViewModel : ViewModel() {
             val productMap = mutableMapOf<String, TempItem>()
 
             validTransactions.forEach { tx ->
+                val txSubtotal = tx.subtotal.toDoubleOrNull() ?: 0.0
+                val txDiscount = tx.discount.toDoubleOrNull() ?: 0.0
+
                 tx.details?.forEach { detail ->
                     val netQty = detail.qtyAvailable
                     if (netQty > 0) {
                         val price = detail.price.toDoubleOrNull() ?: 0.0
-                        val subtotal = detail.subtotal.toDoubleOrNull() ?: (price * netQty)
+                        val itemGross = price * netQty
+                        val itemDiscount = if (txSubtotal > 0 && txDiscount > 0) {
+                            (itemGross / txSubtotal) * txDiscount
+                        } else {
+                            0.0
+                        }
+                        val itemNetTotal = maxOf(0.0, itemGross - itemDiscount)
+
                         val pId = detail.productId.toLongOrNull() ?: 0L
                         val pName = detail.productName.ifBlank { "Produk Tanpa Nama" }
                         val key = if (pId > 0) "ID_$pId" else "NAME_$pName"
@@ -155,7 +165,7 @@ class ProductSalesSummaryViewModel : ViewModel() {
                         val existing = productMap[key]
                         if (existing != null) {
                             existing.soldQty += netQty
-                            existing.totalSales += subtotal
+                            existing.totalSales += itemNetTotal
                         } else {
                             productMap[key] = TempItem(
                                 productId = pId,
@@ -163,7 +173,7 @@ class ProductSalesSummaryViewModel : ViewModel() {
                                 categoryName = "",
                                 price = price,
                                 soldQty = netQty,
-                                totalSales = subtotal
+                                totalSales = itemNetTotal
                             )
                         }
                     }

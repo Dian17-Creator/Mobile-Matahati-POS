@@ -209,4 +209,9 @@ interface ApiService {
         @Query("nid_outlet") outletId: Int? = null,
         @Query("ctransaction_category") category: String? = null
     ): Response<ProductSalesSummaryResponse>
+
+    @GET("api/pos/resto-tables")
+    suspend fun getRestoTables(
+        @Query("nid_outlet") outletId: Int? = null
+    ): Response<id.my.matahati.pos.model.RestoTableResponse>
 }

@@ -684,7 +684,8 @@ private fun SalesLineAreaCanvasChart(
 private fun TopProductGroupItemCard(
     group: TopProductGroup
 ) {
-    var isExpanded by remember { mutableStateOf(false) }
+    var showAllSubItems by remember { mutableStateOf(false) }
+
     val sortedItems = remember(group.items) {
         group.items.sortedByDescending { it.qty }
     }
@@ -697,11 +698,10 @@ private fun TopProductGroupItemCard(
         shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { isExpanded = !isExpanded }
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
+            // Group Header Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -755,95 +755,134 @@ private fun TopProductGroupItemCard(
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = ReportViewModel.formatRupiah(group.total),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = OlseraBlueHeader
-                    )
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (isExpanded) "Tutup Rincian" else "Lihat Rincian",
-                        tint = Color.Gray,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                Text(
+                    text = ReportViewModel.formatRupiah(group.total),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = OlseraBlueHeader
+                )
             }
 
-            if (isExpanded) {
-                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.4f))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFFFAFAFA))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+            // Products Section (Always visible for Top 3, Dropdown for remaining)
+            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.4f))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFFFAFAFA))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Rincian Produk (${sortedItems.size} Item):",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Gray
+                )
+
+                if (sortedItems.isEmpty()) {
                     Text(
-                        text = "Rincian Produk (${sortedItems.size} Item):",
+                        text = "Tidak ada rincian item untuk grup ini",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Gray
+                        color = Color.Gray,
+                        modifier = Modifier.padding(vertical = 4.dp)
                     )
+                } else {
+                    val top3Items = sortedItems.take(3)
+                    val remainingItems = sortedItems.drop(3)
 
-                    if (sortedItems.isEmpty()) {
-                        Text(
-                            text = "Tidak ada rincian item untuk grup ini",
-                            fontSize = 12.sp,
-                            color = Color.Gray,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
-                    } else {
-                        sortedItems.forEach { prod ->
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = prod.name.ifBlank { "Produk" },
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF212121),
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "${prod.qty} Pcs",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = OlseraBlueHeader
-                                    )
-                                }
+                    // Tampilkan 3 Teratas secara langsung
+                    top3Items.forEach { prod ->
+                        ProductProgressRow(prod = prod, maxQtyInGroup = maxQtyInGroup)
+                    }
 
-                                Spacer(modifier = Modifier.height(4.dp))
+                    // Sisa Item (Dropdown)
+                    if (remainingItems.isNotEmpty()) {
+                        if (showAllSubItems) {
+                            remainingItems.forEach { prod ->
+                                ProductProgressRow(prod = prod, maxQtyInGroup = maxQtyInGroup)
+                            }
+                        }
 
-                                val fraction = (prod.qty.toFloat() / maxQtyInGroup.toFloat()).coerceIn(0.05f, 1f)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(4.dp)
-                                        .background(Color(0xFFE0E0E0), RoundedCornerShape(2.dp))
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .fillMaxWidth(fraction)
-                                            .background(OlseraBlueHeader, RoundedCornerShape(2.dp))
-                                    )
-                                }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = OlseraBlueHeader.copy(alpha = 0.08f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showAllSubItems = !showAllSubItems }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp, horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (showAllSubItems) "Sembunyikan produk lainnya" else "Lihat ${remainingItems.size} produk lainnya",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OlseraBlueHeader
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = if (showAllSubItems) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = OlseraBlueHeader,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProductProgressRow(
+    prod: id.my.matahati.pos.model.TopProductItem,
+    maxQtyInGroup: Int
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = prod.name.ifBlank { "Produk" },
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF212121),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "${prod.qty} Pcs",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = OlseraBlueHeader
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        val fraction = (prod.qty.toFloat() / maxQtyInGroup.toFloat()).coerceIn(0.05f, 1f)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(Color(0xFFE0E0E0), RoundedCornerShape(2.dp))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(fraction)
+                    .background(OlseraBlueHeader, RoundedCornerShape(2.dp))
+            )
         }
     }
 }

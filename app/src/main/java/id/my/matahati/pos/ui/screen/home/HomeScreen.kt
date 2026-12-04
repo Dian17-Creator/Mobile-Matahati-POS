@@ -153,6 +153,7 @@ fun HomeScreen(
         cartItems.clear()
         orderType = ""
         viewModel.selectedTable = ""
+        viewModel.visitorCount = 1
         selectedCustomer = null
         selectedVoucher = null
         manualDiscountInput = ""
@@ -233,6 +234,7 @@ fun HomeScreen(
         cartItems.clear()
         orderType = ""
         viewModel.selectedTable = ""
+        viewModel.visitorCount = 1
         selectedCustomer = null
         selectedVoucher = null
         manualDiscountInput = ""
@@ -523,6 +525,7 @@ fun HomeScreen(
             cartItems.clear()
             orderType = ""
             viewModel.selectedTable = ""
+            viewModel.visitorCount = 1
             selectedCustomer = null
             selectedVoucher = null
             manualDiscountInput = ""
@@ -606,7 +609,10 @@ fun HomeScreen(
                                 selectedOrderType = orderType,
                                 onInAwayClick = { showOrderTypeDialog = true },
                                 selectedTable = viewModel.selectedTable,
-                                onTableClick = { showTableInputDialog = true },
+                                onTableClick = {
+                                    viewModel.fetchRestoTables(activeNidOutlet)
+                                    showTableInputDialog = true
+                                },
                                 onPesananClick = { viewModel.showPesananDialog = true },
                                 hasActivePesanan = viewModel.activeRealtimePesanan.isNotEmpty(),
                                 remark = orderRemark,
@@ -958,6 +964,7 @@ fun HomeScreen(
                                                                 cartItems.clear()
                                                                 orderType = ""
                                                                 viewModel.selectedTable = ""
+                                                                viewModel.visitorCount = 1
                                                                 selectedCustomer = null
                                                                 selectedVoucher = null
                                                                 manualDiscountInput = ""
@@ -1603,7 +1610,10 @@ fun HomeScreen(
                                                         HeaderTabItem(
                                                             label = if (viewModel.selectedTable.isBlank()) "Meja" else viewModel.selectedTable,
                                                             isSelected = viewModel.selectedTable.isNotBlank(),
-                                                            onClick = { showTableInputDialog = true }
+                                                            onClick = {
+                                                                viewModel.fetchRestoTables(activeNidOutlet)
+                                                                showTableInputDialog = true
+                                                            }
                                                         )
                                                         val orderTypeTabLabel = when {
                                                             orderType.isBlank() -> "In/Aw"
@@ -1666,6 +1676,7 @@ fun HomeScreen(
                                                                     cartItems.clear()
                                                                     orderType = ""
                                                                     viewModel.selectedTable = ""
+                                                                    viewModel.visitorCount = 1
                                                                     selectedCustomer = null
                                                                     selectedVoucher = null
                                                                     manualDiscountInput = ""
@@ -2008,17 +2019,31 @@ fun HomeScreen(
         )
     }
     // =============================================================
-    // TABLE INPUT DIALOG
+    // TABLE INPUT DIALOG / RESTO TABLE LAYOUT DIALOG
     // =============================================================
     if (showTableInputDialog) {
-        OlseraTableInputDialog(
-            initialTable = viewModel.selectedTable,
-            onDismiss = { showTableInputDialog = false },
-            onSave = { newTable ->
-                viewModel.selectedTable = newTable
-                showTableInputDialog = false
-            }
-        )
+        if (viewModel.restoTables.isNotEmpty()) {
+            id.my.matahati.pos.ui.screen.home.components.OlseraRestoTableLayoutDialog(
+                restoTables = viewModel.restoTables,
+                onDismiss = { showTableInputDialog = false },
+                onConfirmTable = { tableName, guestCount ->
+                    viewModel.selectedTable = tableName
+                    viewModel.visitorCount = guestCount
+                    showTableInputDialog = false
+                }
+            )
+        } else {
+            OlseraTableInputDialog(
+                initialTable = viewModel.visitorCount.toString(),
+                onDismiss = { showTableInputDialog = false },
+                onSave = { newGuestCountStr ->
+                    val count = newGuestCountStr.toIntOrNull() ?: 1
+                    viewModel.visitorCount = if (count < 1) 1 else count
+                    viewModel.selectedTable = "" // Jangan isi angka tamu ke nama meja
+                    showTableInputDialog = false
+                }
+            )
+        }
     }
 
     if (viewModel.showServedByDialog) {
@@ -2226,6 +2251,7 @@ fun HomeScreen(
                 orderType = ""
                 selectedCustomer = null
                 viewModel.selectedTable = ""
+                viewModel.visitorCount = 1
                 selectedVoucher = null
                 manualDiscountInput = ""
                 orderNote = ""
@@ -2243,6 +2269,7 @@ fun HomeScreen(
                         orderType = ""
                         selectedCustomer = null
                         viewModel.selectedTable = ""
+                        viewModel.visitorCount = 1
                         selectedVoucher = null
                         manualDiscountInput = ""
                         orderNote = ""
