@@ -133,10 +133,15 @@ fun ReceiptDialog(
                                         Text(text = "Kasir       : ", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                                         Text(text = finalCashierName, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                                     }
-                                    if (!trx.customerName.isNullOrBlank()) {
+                                    Row(modifier = Modifier.fillMaxWidth()) {
+                                        Text(text = "Pelanggan   : ", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                        Text(text = if (!trx.customerName.isNullOrBlank()) trx.customerName else "Umum", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                    }
+                                    val visitorCount = trx.visitorCount
+                                    if (visitorCount > 0) {
                                         Row(modifier = Modifier.fillMaxWidth()) {
-                                            Text(text = "Pelanggan   : ", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                                            Text(text = trx.customerName, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                            Text(text = "Jumlah Tamu : ", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                            Text(text = "$visitorCount", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                                         }
                                     }
                                     if (taxSetting?.hideOrderNo != true && trx.transactionNo.isNotBlank()) {
