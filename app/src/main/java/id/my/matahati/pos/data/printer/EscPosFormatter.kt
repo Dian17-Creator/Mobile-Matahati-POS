@@ -93,8 +93,11 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll(ALIGN_LEFT.toList())
         out.addAll("${formatDateTime(trx.transactionDate)}\n".toByteArray().toList())
         out.addAll(formatAlignedLabelValue("Kasir", finalCashierName, 12).toList())
-        if (!trx.customerName.isNullOrBlank()) {
-            out.addAll(formatAlignedLabelValue("Pelanggan", trx.customerName, 12).toList())
+        val custName = if (!trx.customerName.isNullOrBlank()) trx.customerName else "Umum"
+        out.addAll(formatAlignedLabelValue("Pelanggan", custName, 12).toList())
+        val paxCount = trx.visitorCount
+        if (paxCount > 0) {
+            out.addAll(formatAlignedLabelValue("Jumlah Tamu", "$paxCount", 12).toList())
         }
         if (taxSetting?.hideOrderNo != true && trx.transactionNo.isNotBlank()) {
             val formattedTrxNo = if (trx.transactionNo.startsWith("#")) trx.transactionNo else "#${trx.transactionNo}"
