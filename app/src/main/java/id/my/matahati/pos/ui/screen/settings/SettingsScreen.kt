@@ -537,45 +537,6 @@ fun SettingsScreen(
                                 }
                             }
                         }
-
-                        HorizontalDivider(color = Color(0xFFEEEEEE))
-
-                        // Setting 6: Ganti Operator
-                        val currentOperatorName = viewModel.selectedServedBy?.name ?: userName ?: "Kasir"
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { viewModel.showServedByDialog = true }
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 16.dp)
-                            ) {
-                                Text(
-                                    text = "Ganti Operator",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = Color(0xFF212121)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Operator aktif saat ini: $currentOperatorName",
-                                    fontSize = 12.sp,
-                                    color = SettingsBlue,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "Ganti Operator",
-                                tint = Color.Gray
-                            )
-                        }
                     }
                 }
             }

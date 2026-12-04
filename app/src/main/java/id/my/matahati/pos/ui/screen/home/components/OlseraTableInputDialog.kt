@@ -2,17 +2,24 @@ package id.my.matahati.pos.ui.screen.home.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.delay
 
 @Composable
 fun OlseraTableInputDialog(
@@ -20,7 +27,21 @@ fun OlseraTableInputDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit
 ) {
-    var tableName by remember { mutableStateOf(initialTable) }
+    val defaultText = if (initialTable.isBlank()) "1" else initialTable
+    var textFieldValue by remember {
+        mutableStateOf(
+            TextFieldValue(
+                text = defaultText,
+                selection = TextRange(defaultText.length)
+            )
+        )
+    }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        delay(150)
+        focusRequester.requestFocus()
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -42,7 +63,7 @@ fun OlseraTableInputDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Input Meja",
+                        text = "Jumlah Tamu",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.DarkGray
@@ -60,21 +81,39 @@ fun OlseraTableInputDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Subtext: Mohon masukkan jumlah tamu
+                Text(
+                    text = "Mohon masukkan jumlah tamu",
+                    fontSize = 14.sp,
+                    color = Color.Gray
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 OutlinedTextField(
-                    value = tableName,
-                    onValueChange = { tableName = it },
-                    label = { Text("Nama/Nomor Meja") },
+                    value = textFieldValue,
+                    onValueChange = { newValue ->
+                        if (newValue.text.all { it.isDigit() }) {
+                            textFieldValue = newValue
+                        }
+                    },
+                    label = { Text("Jumlah Tamu") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Button(
-                    onClick = { onSave(tableName) },
-                    colors = ButtonDefaults.buttonColors(containerColor = OlseraBlueHeader),
+                    onClick = { onSave(textFieldValue.text) },
+                    colors = ButtonDefaults.buttonColors(containerColor = id.my.matahati.pos.ui.theme.AppPrimaryColor),
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()

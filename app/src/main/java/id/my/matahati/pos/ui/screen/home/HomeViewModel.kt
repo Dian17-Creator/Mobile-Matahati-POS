@@ -2,6 +2,7 @@ package id.my.matahati.pos.ui.screen.home
 
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -60,6 +61,9 @@ class HomeViewModel : ViewModel() {
 
     // Transaction States
     var selectedTable by mutableStateOf("")
+    var visitorCount by mutableIntStateOf(1)
+    var restoTables by mutableStateOf<List<id.my.matahati.pos.model.RestoTableItem>>(emptyList())
+    var isRestoTablesLoading by mutableStateOf(false)
     var isSubmitting by mutableStateOf(false)
     var transactionError by mutableStateOf<String?>(null)
     var transactionSuccessMessage by mutableStateOf<String?>(null)
@@ -701,6 +705,9 @@ class HomeViewModel : ViewModel() {
                     customers.clear()
                     customers.addAll(fetchedCustomers)
                 }
+
+                // Fetch Resto Tables
+                fetchRestoTables(nidOutlet)
 
                 // Fetch Customer Types
                 try {
@@ -1495,6 +1502,31 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    private val restoTablesCache = mutableMapOf<String, List<id.my.matahati.pos.model.RestoTableItem>>()
+
+    fun fetchRestoTables(nidOutlet: String? = null) {
+        val cacheKey = nidOutlet ?: activeOutletId?.toString() ?: "default"
+        viewModelScope.launch {
+            isRestoTablesLoading = true
+            try {
+                val outletIdInt = nidOutlet?.toIntOrNull() ?: activeOutletId
+                val response = RetrofitClient.apiService.getRestoTables(outletId = outletIdInt)
+                if (response.isSuccessful && response.body() != null && response.body()!!.success) {
+                    val list = response.body()!!.data ?: emptyList()
+                    restoTables = list
+                    restoTablesCache[cacheKey] = list
+                } else {
+                    restoTables = emptyList()
+                    restoTablesCache[cacheKey] = emptyList()
+                }
+            } catch (_: Exception) {
+                restoTables = restoTablesCache[cacheKey] ?: emptyList()
+            } finally {
+                isRestoTablesLoading = false
+            }
+        }
+    }
+
     fun fetchPaymentMethods(outletId: Int? = activeOutletId) {
         if (outletId != null) {
             activeOutletId = outletId
@@ -1694,7 +1726,7 @@ class HomeViewModel : ViewModel() {
             nidVoucher = nidVoucher,
             customerName = selectedCustomer?.name,
             orderType = orderType.ifBlank { defaultOrderType },
-            visitorCount = 1,
+            visitorCount = visitorCount,
             tableName = selectedTable.ifBlank { null },
             discount = discount,
             tax = tax,
@@ -1777,6 +1809,7 @@ class HomeViewModel : ViewModel() {
         showReceiptDialog = false
         lastTransaction = null
         selectedTable = ""
+        visitorCount = 1
         savedDraftDpAmount = null
         savedDraftPaymentDualId = null
         savedDraftPaymentId = null
