@@ -556,6 +556,7 @@ class HomeViewModel : ViewModel() {
                                         item = item,
                                         transactionNo = trxNo,
                                         remark = orderRemark,
+                                        printType = currentPrintType,
                                         autoCut = targetPrinter.autoCut
                                     )
                                     combinedBarBytes.addAll(labelBytes.toList())
@@ -578,6 +579,7 @@ class HomeViewModel : ViewModel() {
                                 orderType = finalOrderType,
                                 paxCount = paxCount,
                                 orderNote = noteToPrint,
+                                printType = currentPrintType,
                                 autoCut = targetPrinter.autoCut
                             )
                             val result = connectionManager.printData(targetPrinter, bytes)
@@ -625,40 +627,17 @@ class HomeViewModel : ViewModel() {
             for (i in products.indices) {
                 val prod = products[i]
                 val matchedCategory = categories.find { it.id == prod.categoryId }
-                if (matchedCategory != null) {
-                    val catNameUpper = matchedCategory.name.trim().uppercase()
-                    val prodNameUpper = prod.name.trim().uppercase()
+                val newStation = Product.getStationForCategoryId(prod.categoryId)
 
-                    val isDrink = catNameUpper.contains("MINUM") ||
-                            catNameUpper.contains("DRINK") ||
-                            catNameUpper.contains("BEVERAGE") ||
-                            catNameUpper.contains("BAR") ||
-                            catNameUpper.contains("KOPI") ||
-                            catNameUpper.contains("TEA") ||
-                            prod.categoryId == "2" ||
-                            prod.categoryId == "10" || prod.categoryId == "11" || prod.categoryId == "12" || prod.categoryId == "13" ||
-                            prodNameUpper.contains("TEA") ||
-                            prodNameUpper.contains("KOPI") ||
-                            prodNameUpper.contains("COFFEE") ||
-                            prodNameUpper.contains("ICE") ||
-                            prodNameUpper.contains("ES ") ||
-                            prodNameUpper.startsWith("ES ") ||
-                            prodNameUpper.contains("JUS") ||
-                            prodNameUpper.contains("JUICE") ||
-                            prodNameUpper.contains("LATTE") ||
-                            prodNameUpper.contains("MILK") ||
-                            prodNameUpper.contains("BOBA") ||
-                            prodNameUpper.contains("SQUASH") ||
-                            prodNameUpper.contains("DRINK")
-
-                    val newStation = if (isDrink) "BAR" else "DAPUR"
-
-                    if (prod.category != matchedCategory || prod.stationName != newStation) {
-                        products[i] = prod.copy(
-                            category = matchedCategory,
-                            stationName = newStation
-                        )
-                    }
+                if (matchedCategory != null && (prod.category != matchedCategory || prod.stationName != newStation)) {
+                    products[i] = prod.copy(
+                        category = matchedCategory,
+                        stationName = newStation
+                    )
+                } else if (prod.stationName != newStation) {
+                    products[i] = prod.copy(
+                        stationName = newStation
+                    )
                 }
             }
         }
@@ -1896,24 +1875,9 @@ class HomeViewModel : ViewModel() {
         val items = transaction.details?.map { detail ->
             // Try to find the original product to get the correct station name
             val originalProduct = products.find { it.id == detail.productId }
-            val nameUpper = detail.productName.uppercase()
-            val isDrink = nameUpper.contains("TEA") ||
-                    nameUpper.contains("KOPI") ||
-                    nameUpper.contains("COFFEE") ||
-                    nameUpper.contains("ICE") ||
-                    nameUpper.contains("ES ") ||
-                    nameUpper.startsWith("ES ") ||
-                    nameUpper.contains("JUS") ||
-                    nameUpper.contains("JUICE") ||
-                    nameUpper.contains("LATTE") ||
-                    nameUpper.contains("MILK") ||
-                    nameUpper.contains("BOBA") ||
-                    nameUpper.contains("MINUMAN") ||
-                    nameUpper.contains("DRINK") ||
-                    nameUpper.contains("BEVERAGE") ||
-                    nameUpper.contains("SQUASH")
-
-            val station = originalProduct?.stationName ?: if (isDrink) "BAR" else "DAPUR"
+            val station = originalProduct?.stationName ?: Product.getStationForCategoryId(detail.productId)
+            val isCombo = originalProduct?.isCombo ?: false
+            val comboItems = originalProduct?.comboItems ?: emptyList()
 
             val (cleanNote, sentQty) = id.my.matahati.pos.model.CartItem.parseNoteAndSentQty(detail.note)
 
@@ -1922,9 +1886,11 @@ class HomeViewModel : ViewModel() {
                     id = detail.productId,
                     name = detail.productName,
                     price = detail.price.toDoubleOrNull() ?: 0.0,
-                    categoryId = "1",
-                    stock = 0,
-                    stationName = station
+                    categoryId = originalProduct?.categoryId ?: "1",
+                    stock = originalProduct?.stock ?: 0,
+                    stationName = station,
+                    isCombo = isCombo,
+                    comboItems = comboItems
                 ),
                 quantity = detail.quantity,
                 note = cleanNote,
@@ -2063,7 +2029,21 @@ class HomeViewModel : ViewModel() {
                 )
                 if (response.isSuccessful && response.body()?.success == true) {
                     val data = response.body()?.data ?: emptyList()
-                    transactionHistory.addAll(data)
+                    val uniqueData = data.distinctBy { it.transactionNo.ifBlank { it.id } }
+                        .sortedWith(
+                            compareByDescending<TransactionModel> { 
+                                val dateStr = it.transactionDate
+                                if (dateStr.length >= 10) dateStr.substring(0, 10) else dateStr
+                            }
+                            .thenByDescending { 
+                                val fullNo = it.transactionNo.ifBlank { it.id }
+                                fullNo.split("-").firstOrNull()?.ifBlank { fullNo } ?: fullNo
+                            }
+                            .thenByDescending { it.transactionDate }
+                            .thenByDescending { it.transactionNo.ifBlank { it.id } }
+                        )
+                    transactionHistory.clear()
+                    transactionHistory.addAll(uniqueData)
                 } else {
                     Log.e("TransactionHistory", "Gagal: ${response.message()}")
                 }

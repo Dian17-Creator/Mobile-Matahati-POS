@@ -228,6 +228,18 @@ fun CheckPrintPreviewDialog(
                                     )
                                 }
 
+                                if (item.product.isCombo && item.product.comboItems.isNotEmpty()) {
+                                    item.product.comboItems.forEach { comboItem ->
+                                        val totalChildQty = comboItem.qty * item.quantity
+                                        Text(
+                                            text = "  $totalChildQty x ${comboItem.name}",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp,
+                                            color = Color.DarkGray
+                                        )
+                                    }
+                                }
+
                                 if (item.note.isNotBlank()) {
                                     val (cleanNote, _) = CartItem.parseNoteAndSentQty(item.note)
                                     if (cleanNote.isNotBlank()) {

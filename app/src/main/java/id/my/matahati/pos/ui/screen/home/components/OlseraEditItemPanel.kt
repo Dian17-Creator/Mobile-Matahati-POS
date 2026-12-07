@@ -92,6 +92,7 @@ fun OlseraEditItemPanel(
     val context = androidx.compose.ui.platform.LocalContext.current
     var quantity by remember(cartItem) { mutableIntStateOf(cartItem.quantity) }
     var note by remember(cartItem) { mutableStateOf(cartItem.note) }
+    var isTakeAway by remember(cartItem) { mutableStateOf(cartItem.note.contains("Take Away", ignoreCase = true)) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showQtyKeypadDialog by remember { mutableStateOf(false) }
 
@@ -252,33 +253,64 @@ fun OlseraEditItemPanel(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    // Order Type Badge
-                    val displayOrderType = when {
-                        orderType.isBlank() -> "OFFLINE"
-                        orderType.uppercase() == "TAKE_AWAY" || orderType.uppercase() == "TAKEAWAY" || orderType.uppercase().contains("TAKE") -> "TAKE-AWAY / OFFLINE"
-                        else -> orderType
-                    }
+                    // Order Item Type Switch: DINE IN vs TAKE AWAY
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color.White.copy(alpha = 0.12f)
+                        color = Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(2.dp)
                         ) {
+                            // DINE IN Segment
                             Box(
                                 modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(if (orderType.equals("ONLINE", ignoreCase = true)) AppPrimaryColor else Color(0xFF4CAF50))
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = displayOrderType,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = OlseraTextLight
-                            )
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(if (!isTakeAway) OlseraPanelBlueBtn else Color.Transparent)
+                                    .clickable {
+                                        if (isTakeAway) {
+                                            isTakeAway = false
+                                            val cleaned = note.replace("Take Away", "", ignoreCase = true)
+                                                .replace("(Take Away)", "", ignoreCase = true)
+                                                .trim()
+                                            note = cleaned
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "DINE IN",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (!isTakeAway) Color.White else OlseraTextMuted
+                                )
+                            }
+
+                            // TAKE AWAY Segment
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(if (isTakeAway) Color(0xFFFF9800) else Color.Transparent)
+                                    .clickable {
+                                        if (!isTakeAway) {
+                                            isTakeAway = true
+                                            if (!note.contains("Take Away", ignoreCase = true)) {
+                                                note = if (note.isBlank()) "Take Away" else "$note (Take Away)"
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "TAKE AWAY",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isTakeAway) Color.White else OlseraTextMuted
+                                )
+                            }
                         }
                     }
                 }

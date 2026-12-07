@@ -51,7 +51,8 @@ object DummyData {
             price = 18000.0,
             categoryId = "drink",
             stock = 50,
-            iconEmoji = "☕"
+            iconEmoji = "☕",
+            stationName = Product.getStationForCategoryId("drink")
         ),
         Product(
             id = "P5",
@@ -59,7 +60,8 @@ object DummyData {
             price = 18000.0,
             categoryId = "drink",
             stock = 50,
-            iconEmoji = "🥤"
+            iconEmoji = "🥤",
+            stationName = Product.getStationForCategoryId("drink")
         ),
         Product(
             id = "P6",
@@ -75,7 +77,8 @@ object DummyData {
             price = 19000.0,
             categoryId = "drink",
             stock = 35,
-            iconEmoji = "🍹"
+            iconEmoji = "🍹",
+            stationName = Product.getStationForCategoryId("drink")
         ),
         Product(
             id = "P8",
@@ -83,7 +86,8 @@ object DummyData {
             price = 20000.0,
             categoryId = "drink",
             stock = 40,
-            iconEmoji = "🧋"
+            iconEmoji = "🧋",
+            stationName = Product.getStationForCategoryId("drink")
         ),
         Product(
             id = "P9",
@@ -91,7 +95,8 @@ object DummyData {
             price = 20000.0,
             categoryId = "drink",
             stock = 30,
-            iconEmoji = "🧋"
+            iconEmoji = "🧋",
+            stationName = Product.getStationForCategoryId("drink")
         ),
         Product(
             id = "P10",
@@ -131,7 +136,8 @@ object DummyData {
             price = 8000.0,
             categoryId = "drink",
             stock = 80,
-            iconEmoji = "🍹"
+            iconEmoji = "🍹",
+            stationName = Product.getStationForCategoryId("drink")
         )
     )
 }
