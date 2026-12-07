@@ -478,10 +478,11 @@ fun HomeScreen(
     val discountAmount by remember {
         derivedStateOf {
             val voucherDiscount = selectedVoucher?.let { voucher ->
-                val eligibleSubtotal = if (voucher.grpProductIds.isNotEmpty()) {
+                val isCustTypeEligible = voucher.isEligibleForCustomer(selectedCustomer)
+
+                val eligibleSubtotal = if (!voucher.isAllProductsCategoriesAndCombos()) {
                     cartItems.filter { item ->
-                        val catIdInt = item.product.categoryId.toIntOrNull()
-                        catIdInt != null && voucher.grpProductIds.contains(catIdInt)
+                        voucher.isEligibleForItem(item.product.categoryId, item.product.id)
                     }.sumOf { it.totalPrice }
                 } else if (!voucher.productGroup.isNullOrBlank()) {
                     val groupFilter = voucher.productGroup.trim().uppercase()
@@ -505,7 +506,7 @@ fun HomeScreen(
                     cartSubtotal
                 }
 
-                if (eligibleSubtotal > 0 && eligibleSubtotal >= voucher.minSpend) {
+                if (isCustTypeEligible && eligibleSubtotal > 0 && eligibleSubtotal >= voucher.minSpend) {
                     if (voucher.discountPercent > 0.0) {
                         val calcDisc = eligibleSubtotal * (voucher.discountPercent / 100.0)
                         if (voucher.maxDiscountAmount > 0.0) {
@@ -528,17 +529,17 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(cartItems.size, cartSubtotal) {
+    LaunchedEffect(selectedCustomer?.id, selectedCustomer?.nidType, cartItems.size, cartSubtotal) {
         selectedVoucher?.let { voucher ->
-            val eligibleSubtotal = if (voucher.grpProductIds.isNotEmpty()) {
+            val isCustTypeEligible = voucher.isEligibleForCustomer(selectedCustomer)
+            val eligibleSubtotal = if (!voucher.isAllProductsCategoriesAndCombos()) {
                 cartItems.filter { item ->
-                    val catIdInt = item.product.categoryId.toIntOrNull()
-                    catIdInt != null && voucher.grpProductIds.contains(catIdInt)
+                    voucher.isEligibleForItem(item.product.categoryId, item.product.id)
                 }.sumOf { it.totalPrice }
             } else {
                 cartSubtotal
             }
-            if (eligibleSubtotal <= 0 || eligibleSubtotal < voucher.minSpend) {
+            if (!isCustTypeEligible || eligibleSubtotal <= 0 || eligibleSubtotal < voucher.minSpend) {
                 selectedVoucher = null
             }
         }
@@ -2061,6 +2062,7 @@ fun HomeScreen(
             vouchers = viewModel.vouchers,
             cartSubtotal = cartSubtotal,
             cartItems = cartItems,
+            selectedCustomer = selectedCustomer,
             initialManualDiscount = manualDiscountInput,
             onDismiss = { showDiscountDialog = false },
             onVoucherSelected = { voucher ->
