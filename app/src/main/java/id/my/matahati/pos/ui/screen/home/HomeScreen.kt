@@ -478,17 +478,69 @@ fun HomeScreen(
     val discountAmount by remember {
         derivedStateOf {
             val voucherDiscount = selectedVoucher?.let { voucher ->
-                if (cartSubtotal >= voucher.minSpend) {
+                val eligibleSubtotal = if (voucher.grpProductIds.isNotEmpty()) {
+                    cartItems.filter { item ->
+                        val catIdInt = item.product.categoryId.toIntOrNull()
+                        catIdInt != null && voucher.grpProductIds.contains(catIdInt)
+                    }.sumOf { it.totalPrice }
+                } else if (!voucher.productGroup.isNullOrBlank()) {
+                    val groupFilter = voucher.productGroup.trim().uppercase()
+                    cartItems.filter { item ->
+                        val catName = (categories.find { it.id == item.product.categoryId }?.name
+                            ?: item.product.category?.name
+                            ?: "").trim().uppercase()
+
+                        when {
+                            groupFilter.contains("MINUMAN") || groupFilter.contains("DRINK") || groupFilter.contains("BEVERAGE") || groupFilter.contains("BAR") -> {
+                                id.my.matahati.pos.model.Product.isDrinkCategory(item.product.categoryId) ||
+                                        catName.contains("MINUM") || catName.contains("DRINK") || catName.contains("BAR")
+                            }
+                            else -> {
+                                !id.my.matahati.pos.model.Product.isDrinkCategory(item.product.categoryId) &&
+                                        !catName.contains("MINUM") && !catName.contains("DRINK") && !catName.contains("BAR")
+                            }
+                        }
+                    }.sumOf { it.totalPrice }
+                } else {
+                    cartSubtotal
+                }
+
+                if (eligibleSubtotal > 0 && eligibleSubtotal >= voucher.minSpend) {
                     if (voucher.discountPercent > 0.0) {
-                        cartSubtotal * (voucher.discountPercent / 100.0)
+                        val calcDisc = eligibleSubtotal * (voucher.discountPercent / 100.0)
+                        if (voucher.maxDiscountAmount > 0.0) {
+                            minOf(calcDisc, voucher.maxDiscountAmount)
+                        } else {
+                            calcDisc
+                        }
+                    } else if (voucher.discountAmount > 0.0) {
+                        minOf(voucher.discountAmount, eligibleSubtotal)
                     } else {
-                        voucher.discountAmount
+                        0.0
                     }
-                } else 0.0
+                } else {
+                    0.0
+                }
             } ?: 0.0
 
             val manualDiscount = parseManualDiscount(manualDiscountInput, cartSubtotal)
             voucherDiscount + manualDiscount
+        }
+    }
+
+    LaunchedEffect(cartItems.size, cartSubtotal) {
+        selectedVoucher?.let { voucher ->
+            val eligibleSubtotal = if (voucher.grpProductIds.isNotEmpty()) {
+                cartItems.filter { item ->
+                    val catIdInt = item.product.categoryId.toIntOrNull()
+                    catIdInt != null && voucher.grpProductIds.contains(catIdInt)
+                }.sumOf { it.totalPrice }
+            } else {
+                cartSubtotal
+            }
+            if (eligibleSubtotal <= 0 || eligibleSubtotal < voucher.minSpend) {
+                selectedVoucher = null
+            }
         }
     }
 
@@ -2008,6 +2060,7 @@ fun HomeScreen(
         OlseraDiscountDialog(
             vouchers = viewModel.vouchers,
             cartSubtotal = cartSubtotal,
+            cartItems = cartItems,
             initialManualDiscount = manualDiscountInput,
             onDismiss = { showDiscountDialog = false },
             onVoucherSelected = { voucher ->
@@ -2221,6 +2274,15 @@ fun HomeScreen(
                         onSuccess = {
                             showPassKeyPromptDialog = false
                             showCancelDialog = false
+                            cartItems.clear()
+                            orderType = ""
+                            selectedCustomer = null
+                            viewModel.selectedTable = ""
+                            viewModel.visitorCount = 1
+                            selectedVoucher = null
+                            manualDiscountInput = ""
+                            orderNote = ""
+                            viewModel.currentDraftId = null
                         }
                     )
                 }
@@ -2379,7 +2441,8 @@ fun HomeScreen(
                         name = detail.productName,
                         price = detail.price.toDoubleOrNull() ?: 0.0,
                         categoryId = "1",
-                        stock = 99
+                        stock = 99,
+                        stationName = Product.getStationForCategoryId(null)
                     )
                     val (cleanNote, sentQty) = CartItem.parseNoteAndSentQty(detail.note)
                     cartItems.add(
@@ -2452,6 +2515,7 @@ fun HomeScreen(
             orderType = orderType.ifBlank { viewModel.lastTransaction?.transaction?.orderType ?: "" },
             tableName = viewModel.selectedTable.ifBlank { viewModel.lastTransaction?.transaction?.tableName ?: "" },
             orderNote = orderNote.ifBlank { viewModel.lastTransaction?.transaction?.orderNote },
+            printType = viewModel.currentPrintType,
             isPrinting = viewModel.isPrinting,
             onPrint = {
                 viewModel.printKitchenTickets(

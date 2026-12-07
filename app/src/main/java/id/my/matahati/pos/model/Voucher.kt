@@ -41,7 +41,15 @@ data class VoucherDto(
     @SerializedName("is_unlimited_qty")
     val isUnlimitedQty: Boolean? = null,
     @SerializedName("nid_outlet")
-    val nidOutlet: Int? = null
+    val nidOutlet: Int? = null,
+    @SerializedName("cproduct_group", alternate = ["product_group", "capplied_group", "cgrup_produk", "capplied_categories", "category_ids", "capplied_product_group"])
+    val cproductGroup: String? = null,
+    @SerializedName("nmax_discount", alternate = ["nmax_disc", "max_discount", "ndisc_max"])
+    val nmaxDiscount: Double? = null,
+    @SerializedName("grp_product_ids")
+    val grpProductIds: List<Int>? = emptyList(),
+    @SerializedName("grp_product_names")
+    val grpProductNames: List<String>? = emptyList()
 ) {
     fun toVoucher(): Voucher {
         val discountText = when {
@@ -75,7 +83,11 @@ data class VoucherDto(
             status = cstatus ?: "Active",
             isUnlimitedDate = isUnlDate,
             isUnlimitedQty = isUnlQty,
-            nidOutlet = nidOutlet
+            nidOutlet = nidOutlet,
+            productGroup = cproductGroup,
+            maxDiscountAmount = nmaxDiscount ?: 0.0,
+            grpProductIds = grpProductIds ?: emptyList(),
+            grpProductNames = grpProductNames ?: emptyList()
         )
     }
 }
@@ -95,8 +107,14 @@ data class Voucher(
     val status: String,
     val isUnlimitedDate: Boolean = false,
     val isUnlimitedQty: Boolean = false,
-    val nidOutlet: Int? = null
+    val nidOutlet: Int? = null,
+    val productGroup: String? = null,
+    val maxDiscountAmount: Double = 0.0,
+    val grpProductIds: List<Int> = emptyList(),
+    val grpProductNames: List<String> = emptyList()
 ) {
+    fun isAllCategories(): Boolean = grpProductIds.isEmpty()
+
     val remainingQuota: Int
         get() = if (isUnlimitedQty) Int.MAX_VALUE else (quota - redeemed).coerceAtLeast(0)
 

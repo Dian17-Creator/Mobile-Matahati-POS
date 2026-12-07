@@ -401,6 +401,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         orderType: String? = null,
         paxCount: Int = 1,
         orderNote: String? = null,
+        printType: String? = null,
         autoCut: Boolean = true
     ): ByteArray {
         val out = mutableListOf<Byte>()
@@ -423,12 +424,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         val paxStr = "$paxCount Tamu"
         out.addAll(drawTwoColumns(cleanTrx, paxStr).toByteArray().toList())
 
-        // 3. Item Header Separator
-        out.addAll(drawLine("-").toByteArray().toList())
-        out.addAll("item\n".toByteArray().toList())
-        out.addAll(drawLine("-").toByteArray().toList())
-
-        // 4. Order Type / Table Location (Centered)
+        // 3. Order Type & Table Header
         val cleanOrderType = when {
             orderType.isNullOrBlank() -> "DINE-IN"
             orderType.uppercase().contains("TAKE") -> "TAKE-AWAY"
@@ -439,8 +435,27 @@ class EscPosFormatter(private val cols: Int = 32) {
         } else {
             cleanOrderType
         }
+
+        out.addAll(drawLine("-").toByteArray().toList())
         out.addAll(ALIGN_CENTER.toList())
-        out.addAll("$typeAndTable\n\n".toByteArray().toList())
+        out.addAll(BOLD_ON.toList())
+        out.addAll("$typeAndTable\n".toByteArray().toList())
+
+        if (!printType.isNullOrBlank()) {
+            val upperPrintType = printType.uppercase()
+            val statusBanner = if (upperPrintType.contains("ULANG")) {
+                "*** CETAK ULANG (SUDAH DICETAK) ***"
+            } else if (upperPrintType.contains("PERUBAHAN")) {
+                "*** PERUBAHAN PESANAN ***"
+            } else {
+                "*** $upperPrintType ***"
+            }
+            out.addAll("$statusBanner\n".toByteArray().toList())
+        }
+
+        out.addAll(BOLD_OFF.toList())
+        out.addAll(drawLine("-").toByteArray().toList())
+        out.addAll("\n".toByteArray().toList())
 
         // 5. Items List
         out.addAll(ALIGN_LEFT.toList())
@@ -449,6 +464,17 @@ class EscPosFormatter(private val cols: Int = 32) {
                 out.addAll(BOLD_ON.toList())
                 out.addAll("${item.quantity}x ${item.product.name.uppercase()}\n".toByteArray().toList())
                 out.addAll(BOLD_OFF.toList())
+
+                if (item.product.isCombo && item.product.comboItems.isNotEmpty()) {
+                    item.product.comboItems.forEach { comboItem ->
+                        val totalChildQty = comboItem.qty * item.quantity
+                        out.addAll("  $totalChildQty x ${comboItem.name.uppercase()}\n".toByteArray().toList())
+                    }
+                }
+
+                if (item.sentQuantity > 0) {
+                    out.addAll("  * Sudah dicetak sebelumnya: ${item.sentQuantity}x\n".toByteArray().toList())
+                }
 
                 if (!item.note.isNullOrBlank()) {
                     out.addAll("Catatan\n".toByteArray().toList())
@@ -489,6 +515,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         transactionNo: String,
         remark: String? = null,
         dateTimeStr: String? = null,
+        printType: String? = null,
         autoCut: Boolean = true
     ): ByteArray {
         val out = mutableListOf<Byte>()
@@ -518,6 +545,24 @@ class EscPosFormatter(private val cols: Int = 32) {
             out.addAll("$line\n".toByteArray().toList())
         }
         out.addAll(BOLD_OFF.toList())
+
+        if (printType?.contains("ULANG", ignoreCase = true) == true || item.sentQuantity > 0) {
+            val statusText = if (item.sentQuantity > 0) "*** CETAK ULANG (Sdh dicetak: ${item.sentQuantity}x) ***" else "*** CETAK ULANG ***"
+            val wrappedStatus = wrapText(statusText, cols)
+            wrappedStatus.forEach { line ->
+                out.addAll("$line\n".toByteArray().toList())
+            }
+        }
+
+        if (item.product.isCombo && item.product.comboItems.isNotEmpty()) {
+            item.product.comboItems.forEach { comboItem ->
+                val totalChildQty = comboItem.qty
+                val wrappedCombo = wrapText("  $totalChildQty x ${comboItem.name.uppercase()}", cols)
+                wrappedCombo.forEach { line ->
+                    out.addAll("$line\n".toByteArray().toList())
+                }
+            }
+        }
 
         // 3. Note (if any)
         if (!item.note.isNullOrBlank()) {

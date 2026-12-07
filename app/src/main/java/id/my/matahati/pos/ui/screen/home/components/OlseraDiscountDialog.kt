@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import id.my.matahati.pos.model.CartItem
 import id.my.matahati.pos.model.Voucher
 import id.my.matahati.pos.ui.theme.AppPrimaryColor
 import java.text.NumberFormat
@@ -30,6 +31,7 @@ import java.util.Locale
 fun OlseraDiscountDialog(
     vouchers: List<Voucher>,
     cartSubtotal: Double,
+    cartItems: List<CartItem> = emptyList(),
     initialManualDiscount: String = "",
     onDismiss: () -> Unit,
     onVoucherSelected: (Voucher) -> Unit = {},
@@ -134,8 +136,24 @@ fun OlseraDiscountDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(vouchers) { voucher ->
-                            val isEligible = cartSubtotal >= voucher.minSpend
+                            val eligibleSubtotal = if (voucher.grpProductIds.isNotEmpty()) {
+                                cartItems.filter { item ->
+                                    val catIdInt = item.product.categoryId.toIntOrNull()
+                                    catIdInt != null && voucher.grpProductIds.contains(catIdInt)
+                                }.sumOf { it.totalPrice }
+                            } else {
+                                cartSubtotal
+                            }
+
+                            val hasGroupItems = voucher.grpProductIds.isEmpty() || eligibleSubtotal > 0
+                            val isEligible = cartSubtotal >= voucher.minSpend && hasGroupItems
                             val isOutOfStock = !voucher.isUnlimitedQty && voucher.remainingQuota <= 0
+
+                            val groupBadgeText = when {
+                                voucher.grpProductNames.isNotEmpty() -> "Khusus: ${voucher.grpProductNames.joinToString(", ")}"
+                                !voucher.productGroup.isNullOrBlank() -> "Khusus: ${voucher.productGroup}"
+                                else -> "Semua Grup Produk"
+                            }
 
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -168,6 +186,21 @@ fun OlseraDiscountDialog(
                                             fontWeight = FontWeight.ExtraBold,
                                             color = if (isEligible) Color.Black else Color.Gray
                                         )
+
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = if (isEligible && (voucher.grpProductNames.isNotEmpty() || !voucher.productGroup.isNullOrBlank())) Color(0xFFE8F5E9) else Color(0xFFF1F5F9),
+                                            modifier = Modifier.padding(vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = groupBadgeText,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (isEligible && (voucher.grpProductNames.isNotEmpty() || !voucher.productGroup.isNullOrBlank())) Color(0xFF2E7D32) else Color.DarkGray,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+
                                         if (voucher.description.isNotBlank()) {
                                             Text(
                                                 text = voucher.description,
@@ -193,6 +226,16 @@ fun OlseraDiscountDialog(
                                             fontSize = 11.sp,
                                             color = if (isEligible) Color.DarkGray else Color(0xFFD32F2F)
                                         )
+
+                                        if (!hasGroupItems) {
+                                            val groupNames = voucher.grpProductNames.ifEmpty { listOf(voucher.productGroup ?: "Grup tertentu") }
+                                            Text(
+                                                text = "Tidak ada item ${groupNames.joinToString(", ")} di keranjang",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color(0xFFD32F2F)
+                                            )
+                                        }
 
                                         Text(
                                             text = "Berlaku s/d: ${if (voucher.isUnlimitedDate) "-" else voucher.endDate}",

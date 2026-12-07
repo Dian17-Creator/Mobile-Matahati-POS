@@ -151,7 +151,7 @@ fun OlseraRestoTableLayoutDialog(
                         }
                     } else {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 180.dp),
+                            columns = GridCells.Adaptive(minSize = 250.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
@@ -163,7 +163,7 @@ fun OlseraRestoTableLayoutDialog(
                                     shadowElevation = 2.dp,
                                     border = BorderStroke(1.dp, AppPrimaryColor.copy(alpha = 0.25f)),
                                     modifier = Modifier
-                                        .height(72.dp)
+                                        .height(125.dp)
                                         .clickable {
                                             selectedTableForGuestInput = tableItem
                                         }
@@ -176,7 +176,7 @@ fun OlseraRestoTableLayoutDialog(
                                     ) {
                                         Text(
                                             text = tableItem.tableName.ifBlank { "Meja ${tableItem.id}" },
-                                            fontSize = 15.sp,
+                                            fontSize = 22.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = AppPrimaryColor,
                                             textAlign = TextAlign.Center,
