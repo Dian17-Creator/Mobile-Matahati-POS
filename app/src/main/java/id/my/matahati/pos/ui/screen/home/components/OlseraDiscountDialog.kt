@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.my.matahati.pos.model.CartItem
+import id.my.matahati.pos.model.Customer
 import id.my.matahati.pos.model.Voucher
 import id.my.matahati.pos.ui.theme.AppPrimaryColor
 import java.text.NumberFormat
@@ -32,6 +33,7 @@ fun OlseraDiscountDialog(
     vouchers: List<Voucher>,
     cartSubtotal: Double,
     cartItems: List<CartItem> = emptyList(),
+    selectedCustomer: Customer? = null,
     initialManualDiscount: String = "",
     onDismiss: () -> Unit,
     onVoucherSelected: (Voucher) -> Unit = {},
@@ -136,24 +138,29 @@ fun OlseraDiscountDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(vouchers) { voucher ->
-                            val eligibleSubtotal = if (voucher.grpProductIds.isNotEmpty()) {
+                            val eligibleSubtotal = if (!voucher.isAllProductsCategoriesAndCombos()) {
                                 cartItems.filter { item ->
-                                    val catIdInt = item.product.categoryId.toIntOrNull()
-                                    catIdInt != null && voucher.grpProductIds.contains(catIdInt)
+                                    voucher.isEligibleForItem(item.product.categoryId, item.product.id)
                                 }.sumOf { it.totalPrice }
                             } else {
                                 cartSubtotal
                             }
 
-                            val hasGroupItems = voucher.grpProductIds.isEmpty() || eligibleSubtotal > 0
-                            val isEligible = cartSubtotal >= voucher.minSpend && hasGroupItems
+                            val isCustTypeEligible = voucher.isEligibleForCustomer(selectedCustomer)
+                            val hasGroupItems = voucher.isAllProductsCategoriesAndCombos() || eligibleSubtotal > 0
+                            val isEligible = cartSubtotal >= voucher.minSpend && hasGroupItems && isCustTypeEligible
                             val isOutOfStock = !voucher.isUnlimitedQty && voucher.remainingQuota <= 0
 
+                            val applicableNames = voucher.grpProductNames + voucher.productNames + voucher.comboProductNames
                             val groupBadgeText = when {
-                                voucher.grpProductNames.isNotEmpty() -> "Khusus: ${voucher.grpProductNames.joinToString(", ")}"
+                                applicableNames.isNotEmpty() -> "Khusus: ${applicableNames.joinToString(", ")}"
                                 !voucher.productGroup.isNullOrBlank() -> "Khusus: ${voucher.productGroup}"
-                                else -> "Semua Grup Produk"
+                                else -> "Berlaku untuk semua produk"
                             }
+
+                            val custTypeBadgeText = if (voucher.custTypeNames.isNotEmpty()) {
+                                "Khusus Pelanggan: ${voucher.custTypeNames.joinToString(", ")}"
+                            } else null
 
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -187,16 +194,32 @@ fun OlseraDiscountDialog(
                                             color = if (isEligible) Color.Black else Color.Gray
                                         )
 
+                                        if (custTypeBadgeText != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = if (isEligible) Color(0xFFE3F2FD) else Color(0xFFF1F5F9),
+                                                modifier = Modifier.padding(vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = custTypeBadgeText,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = if (isEligible) Color(0xFF1565C0) else Color.DarkGray,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+
                                         Surface(
                                             shape = RoundedCornerShape(4.dp),
-                                            color = if (isEligible && (voucher.grpProductNames.isNotEmpty() || !voucher.productGroup.isNullOrBlank())) Color(0xFFE8F5E9) else Color(0xFFF1F5F9),
+                                            color = if (isEligible && (applicableNames.isNotEmpty() || !voucher.productGroup.isNullOrBlank())) Color(0xFFE8F5E9) else Color(0xFFF1F5F9),
                                             modifier = Modifier.padding(vertical = 2.dp)
                                         ) {
                                             Text(
                                                 text = groupBadgeText,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Medium,
-                                                color = if (isEligible && (voucher.grpProductNames.isNotEmpty() || !voucher.productGroup.isNullOrBlank())) Color(0xFF2E7D32) else Color.DarkGray,
+                                                color = if (isEligible && (applicableNames.isNotEmpty() || !voucher.productGroup.isNullOrBlank())) Color(0xFF2E7D32) else Color.DarkGray,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -227,10 +250,19 @@ fun OlseraDiscountDialog(
                                             color = if (isEligible) Color.DarkGray else Color(0xFFD32F2F)
                                         )
 
-                                        if (!hasGroupItems) {
-                                            val groupNames = voucher.grpProductNames.ifEmpty { listOf(voucher.productGroup ?: "Grup tertentu") }
+                                        if (!isCustTypeEligible) {
                                             Text(
-                                                text = "Tidak ada item ${groupNames.joinToString(", ")} di keranjang",
+                                                text = "Voucher hanya berlaku untuk tipe pelanggan: ${voucher.custTypeNames.joinToString(", ")}",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color(0xFFD32F2F)
+                                            )
+                                        }
+
+                                        if (!hasGroupItems) {
+                                            val names = applicableNames.ifEmpty { listOf(voucher.productGroup ?: "produk tertentu") }
+                                            Text(
+                                                text = "Voucher hanya berlaku untuk: ${names.joinToString(", ")}",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = Color(0xFFD32F2F)

@@ -49,7 +49,19 @@ data class VoucherDto(
     @SerializedName("grp_product_ids")
     val grpProductIds: List<Int>? = emptyList(),
     @SerializedName("grp_product_names")
-    val grpProductNames: List<String>? = emptyList()
+    val grpProductNames: List<String>? = emptyList(),
+    @SerializedName("product_ids")
+    val productIds: List<Int>? = emptyList(),
+    @SerializedName("product_names")
+    val productNames: List<String>? = emptyList(),
+    @SerializedName("cust_type_ids")
+    val custTypeIds: List<Int>? = emptyList(),
+    @SerializedName("cust_type_names")
+    val custTypeNames: List<String>? = emptyList(),
+    @SerializedName("combo_product_ids")
+    val comboProductIds: List<Int>? = emptyList(),
+    @SerializedName("combo_product_names")
+    val comboProductNames: List<String>? = emptyList()
 ) {
     fun toVoucher(): Voucher {
         val discountText = when {
@@ -87,7 +99,13 @@ data class VoucherDto(
             productGroup = cproductGroup,
             maxDiscountAmount = nmaxDiscount ?: 0.0,
             grpProductIds = grpProductIds ?: emptyList(),
-            grpProductNames = grpProductNames ?: emptyList()
+            grpProductNames = grpProductNames ?: emptyList(),
+            productIds = productIds ?: emptyList(),
+            productNames = productNames ?: emptyList(),
+            custTypeIds = custTypeIds ?: emptyList(),
+            custTypeNames = custTypeNames ?: emptyList(),
+            comboProductIds = comboProductIds ?: emptyList(),
+            comboProductNames = comboProductNames ?: emptyList()
         )
     }
 }
@@ -111,9 +129,34 @@ data class Voucher(
     val productGroup: String? = null,
     val maxDiscountAmount: Double = 0.0,
     val grpProductIds: List<Int> = emptyList(),
-    val grpProductNames: List<String> = emptyList()
+    val grpProductNames: List<String> = emptyList(),
+    val productIds: List<Int> = emptyList(),
+    val productNames: List<String> = emptyList(),
+    val custTypeIds: List<Int> = emptyList(),
+    val custTypeNames: List<String> = emptyList(),
+    val comboProductIds: List<Int> = emptyList(),
+    val comboProductNames: List<String> = emptyList()
 ) {
-    fun isAllCategories(): Boolean = grpProductIds.isEmpty()
+    fun isAllCustomerTypes(): Boolean = custTypeIds.isEmpty()
+
+    fun isEligibleForCustomer(customer: Customer?): Boolean {
+        if (isAllCustomerTypes()) return true
+        if (customer == null) return false
+        val typeId = customer.nidType
+        return typeId != null && custTypeIds.contains(typeId)
+    }
+
+    fun isAllProductsCategoriesAndCombos(): Boolean = grpProductIds.isEmpty() && productIds.isEmpty() && comboProductIds.isEmpty()
+
+    fun isEligibleForItem(categoryId: Any?, productId: Any?): Boolean {
+        if (isAllProductsCategoriesAndCombos()) return true
+        val catIdInt = categoryId?.toString()?.toIntOrNull()
+        val prodIdInt = productId?.toString()?.toIntOrNull()
+        val isGroupMatch = catIdInt != null && grpProductIds.contains(catIdInt)
+        val isProdMatch = prodIdInt != null && productIds.contains(prodIdInt)
+        val isComboMatch = prodIdInt != null && comboProductIds.contains(prodIdInt)
+        return isGroupMatch || isProdMatch || isComboMatch
+    }
 
     val remainingQuota: Int
         get() = if (isUnlimitedQty) Int.MAX_VALUE else (quota - redeemed).coerceAtLeast(0)
