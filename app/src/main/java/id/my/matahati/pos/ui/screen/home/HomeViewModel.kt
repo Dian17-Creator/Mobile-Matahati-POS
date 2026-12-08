@@ -1833,6 +1833,14 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    private fun getSubItemStation(comboItem: id.my.matahati.pos.model.ComboItem): String {
+        val originalProd = products.find { it.id == comboItem.productId }
+        return originalProd?.stationName ?: Product.getStationForCategoryId(
+            categoryId = comboItem.productId,
+            productName = comboItem.name
+        )
+    }
+
     // Kitchen Printing logic
     fun openKitchenPrintDialog(
         context: android.content.Context,
@@ -1868,6 +1876,12 @@ class HomeViewModel : ViewModel() {
             val delta = if (isHistory) item.quantity else (item.quantity - item.sentQuantity).coerceAtLeast(0)
             totalChanges += delta
             stations.add(item.product.stationName)
+
+            if (item.product.isCombo && item.product.comboItems.isNotEmpty()) {
+                item.product.comboItems.forEach { comboItem ->
+                    stations.add(getSubItemStation(comboItem))
+                }
+            }
         }
         
         printChangesCount = totalChanges
@@ -1942,37 +1956,72 @@ class HomeViewModel : ViewModel() {
         val tickets = mutableMapOf<String, MutableList<id.my.matahati.pos.model.CartItem>>()
         val itemsToProcess = itemsToPrint.toMutableList()
         
-        if (type == "PERUBAHAN") {
-            itemsToProcess.forEachIndexed { index, item ->
-                val delta = if (isPrintingFromHistory) item.quantity else (item.quantity - item.sentQuantity).coerceAtLeast(0)
-                if (delta > 0 && selectedStations.contains(item.product.stationName)) {
-                    val station = item.product.stationName
-                    if (!tickets.containsKey(station)) tickets[station] = mutableListOf()
-                    tickets[station]?.add(item.copy(quantity = delta))
-                    
-                    if (!isPrintingFromHistory) {
+        itemsToProcess.forEachIndexed { index, item ->
+            val delta = if (isPrintingFromHistory || type == "ULANG") item.quantity else (item.quantity - item.sentQuantity).coerceAtLeast(0)
+            if (delta > 0) {
+                if (item.product.isCombo && item.product.comboItems.isNotEmpty()) {
+                    var addedToAnyTicket = false
+
+                    // 1. Process BAR station (extract drink sub-items from combo)
+                    if (selectedStations.contains("BAR")) {
+                        val drinkComboItems = item.product.comboItems.filter { getSubItemStation(it) == "BAR" }
+                        drinkComboItems.forEach { comboItem ->
+                            val drinkQty = comboItem.qty * delta
+                            val originalProd = products.find { it.id == comboItem.productId }
+                            val barDrinkProduct = Product(
+                                id = comboItem.productId,
+                                name = comboItem.name,
+                                price = 0.0,
+                                categoryId = originalProd?.categoryId ?: "1",
+                                stock = 99,
+                                stationName = "BAR"
+                            )
+                            val barCartItem = id.my.matahati.pos.model.CartItem(
+                                product = barDrinkProduct,
+                                quantity = drinkQty,
+                                note = item.note.trim(),
+                                sentQuantity = 0
+                            )
+                            if (!tickets.containsKey("BAR")) tickets["BAR"] = mutableListOf()
+                            tickets["BAR"]?.add(barCartItem)
+                            addedToAnyTicket = true
+                        }
+                    }
+
+                    // 2. Process DAPUR station (food combo sub-items)
+                    val parentStation = item.product.stationName.uppercase()
+                    val targetStation = if (parentStation == "BAR") "BAR" else "DAPUR"
+                    if (selectedStations.contains(targetStation)) {
+                        val foodComboItems = item.product.comboItems.filter { getSubItemStation(it) != "BAR" }
+                        if (foodComboItems.isNotEmpty() || parentStation == "DAPUR") {
+                            val dapurProduct = item.product.copy(comboItems = foodComboItems)
+                            val dapurCartItem = item.copy(product = dapurProduct, quantity = delta)
+                            if (!tickets.containsKey(targetStation)) tickets[targetStation] = mutableListOf()
+                            tickets[targetStation]?.add(dapurCartItem)
+                            addedToAnyTicket = true
+                        }
+                    }
+
+                    if (addedToAnyTicket && !isPrintingFromHistory) {
                         itemsToProcess[index] = item.copy(sentQuantity = item.quantity)
+                    }
+                } else {
+                    // Regular non-combo item
+                    val station = item.product.stationName
+                    if (selectedStations.contains(station)) {
+                        if (!tickets.containsKey(station)) tickets[station] = mutableListOf()
+                        tickets[station]?.add(item.copy(quantity = delta))
+
+                        if (!isPrintingFromHistory) {
+                            itemsToProcess[index] = item.copy(sentQuantity = item.quantity)
+                        }
                     }
                 }
             }
-            if (!isPrintingFromHistory) {
-                onUpdateActiveCart(itemsToProcess)
-            }
-        } else if (type == "ULANG") {
-            itemsToProcess.forEachIndexed { index, item ->
-                if (selectedStations.contains(item.product.stationName)) {
-                    val station = item.product.stationName
-                    if (!tickets.containsKey(station)) tickets[station] = mutableListOf()
-                    tickets[station]?.add(item)
-                    
-                    if (!isPrintingFromHistory) {
-                        itemsToProcess[index] = item.copy(sentQuantity = item.quantity)
-                    }
-                }
-            }
-            if (!isPrintingFromHistory) {
-                onUpdateActiveCart(itemsToProcess)
-            }
+        }
+
+        if (!isPrintingFromHistory) {
+            onUpdateActiveCart(itemsToProcess)
         }
         
         if (tickets.isNotEmpty()) {

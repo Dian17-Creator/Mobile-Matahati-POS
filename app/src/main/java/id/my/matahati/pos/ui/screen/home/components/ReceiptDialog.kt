@@ -286,6 +286,20 @@ fun ReceiptDialog(
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 12.sp
                                     )
+                                    val trxNote = trx.orderNote?.trim()
+                                    if (!trxNote.isNullOrBlank()) {
+                                        val noteLines = trxNote.lines()
+                                        noteLines.forEachIndexed { index, line ->
+                                            if (line.isNotBlank()) {
+                                                val prefix = if (index == 0) "Catatan     : " else "              "
+                                                Text(
+                                                    text = "$prefix${line.trim()}",
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = 12.sp
+                                                )
+                                            }
+                                        }
+                                    }
                                     Text(
                                         text = "Dilayani oleh : $finalCashierName",
                                         fontFamily = FontFamily.Monospace,

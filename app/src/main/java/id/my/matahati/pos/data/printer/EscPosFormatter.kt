@@ -237,6 +237,16 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll("\n".toByteArray().toList())
         val itemCount = if (trx.itemCount > 0) trx.itemCount else details.sumOf { it.quantity }
         out.addAll("Jumlah item : $itemCount\n".toByteArray().toList())
+        val trxNote = trx.orderNote?.trim()
+        if (!trxNote.isNullOrBlank()) {
+            val noteLines = trxNote.lines()
+            noteLines.forEachIndexed { index, line ->
+                if (line.isNotBlank()) {
+                    val prefix = if (index == 0) "Catatan     : " else "              "
+                    out.addAll("$prefix${line.trim()}\n".toByteArray().toList())
+                }
+            }
+        }
         out.addAll("Dilayani oleh : $finalCashierName\n".toByteArray().toList())
         
         // 11. Footer Note (Center Aligned)
@@ -541,43 +551,50 @@ class EscPosFormatter(private val cols: Int = 32) {
         val cleanTrxNo = if (transactionNo.isNotBlank()) transactionNo else "001"
         val cleanRemark = remark?.trim()?.ifBlank { null }
 
+        // Indent 2 spasi di margin kiri agar teks agak masuk ke kanan dan tidak terpotong tepi kiri stiker
+        val indent = "  "
+        val effectiveCols = (cols - 3).coerceAtLeast(16)
+
         // Initialize
         out.addAll(INIT.toList())
         out.addAll(FONT_A.toList())
         out.addAll(ALIGN_LEFT.toList())
 
-        // 1. Remark / Transaction Header (e.g. No: Lantai 2 or No: )
+        // Margin atas agar baris pertama tidak terpotong tepi atas stiker
+        out.addAll("\n".toByteArray().toList())
+
+        // 1. Remark / Transaction Header (e.g. No: SF 387 or No: )
         out.addAll(BOLD_ON.toList())
         val headerLine = if (!cleanRemark.isNullOrBlank()) "No: $cleanRemark" else "No: "
-        val wrappedHeader = wrapText(headerLine, cols)
+        val wrappedHeader = wrapText(headerLine, effectiveCols)
         wrappedHeader.forEach { line ->
-            out.addAll("$line\n".toByteArray().toList())
+            out.addAll("$indent$line\n".toByteArray().toList())
         }
         out.addAll(BOLD_OFF.toList())
 
         // 2. Product Name (Upcase / Bold)
         out.addAll(BOLD_ON.toList())
         val uppercaseName = item.product.name.uppercase()
-        val nameLines = wrapText(uppercaseName, cols)
+        val nameLines = wrapText(uppercaseName, effectiveCols)
         nameLines.forEach { line ->
-            out.addAll("$line\n".toByteArray().toList())
+            out.addAll("$indent$line\n".toByteArray().toList())
         }
         out.addAll(BOLD_OFF.toList())
 
         if (printType?.contains("ULANG", ignoreCase = true) == true || item.sentQuantity > 0) {
             val statusText = if (item.sentQuantity > 0) "*** CETAK ULANG (Sdh dicetak: ${item.sentQuantity}x) ***" else "*** CETAK ULANG ***"
-            val wrappedStatus = wrapText(statusText, cols)
+            val wrappedStatus = wrapText(statusText, effectiveCols)
             wrappedStatus.forEach { line ->
-                out.addAll("$line\n".toByteArray().toList())
+                out.addAll("$indent$line\n".toByteArray().toList())
             }
         }
 
         if (item.product.isCombo && item.product.comboItems.isNotEmpty()) {
             item.product.comboItems.forEach { comboItem ->
                 val totalChildQty = comboItem.qty
-                val wrappedCombo = wrapText("  $totalChildQty x ${comboItem.name.uppercase()}", cols)
+                val wrappedCombo = wrapText("$totalChildQty x ${comboItem.name.uppercase()}", effectiveCols)
                 wrappedCombo.forEach { line ->
-                    out.addAll("$line\n".toByteArray().toList())
+                    out.addAll("$indent  $line\n".toByteArray().toList())
                 }
             }
         }
@@ -586,18 +603,18 @@ class EscPosFormatter(private val cols: Int = 32) {
         if (!item.note.isNullOrBlank()) {
             val (cleanNote, _) = CartItem.parseNoteAndSentQty(item.note)
             if (cleanNote.isNotBlank()) {
-                val wrappedNote = wrapText("Note: $cleanNote", cols)
+                val wrappedNote = wrapText("Note: $cleanNote", effectiveCols)
                 wrappedNote.forEach { line ->
-                    out.addAll("$line\n".toByteArray().toList())
+                    out.addAll("$indent$line\n".toByteArray().toList())
                 }
             }
         }
 
         // 4. Date & Time
-        out.addAll("$now\n".toByteArray().toList())
+        out.addAll("$indent$now\n".toByteArray().toList())
 
-        // 5. Paper Feed & Cut
-        out.addAll("\n\n".toByteArray().toList())
+        // 5. Paper Feed & Cut (Margin bawah cukup agar tanggal tidak terpotong pisau)
+        out.addAll("\n\n\n".toByteArray().toList())
         if (autoCut) {
             out.addAll(PAPER_CUT.toList())
         }
