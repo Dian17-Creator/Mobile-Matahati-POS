@@ -1154,8 +1154,26 @@ fun HomeScreen(
                                                                                     innerTextField()
                                                                                 }
                                                                             },
-                                                                            modifier = Modifier.fillMaxWidth()
+                                                                            modifier = Modifier.weight(1f)
                                                                         )
+                                                                        if (searchQuery.isNotEmpty()) {
+                                                                            Spacer(modifier = Modifier.width(6.dp))
+                                                                            Box(
+                                                                                modifier = Modifier
+                                                                                    .size(18.dp)
+                                                                                    .clip(CircleShape)
+                                                                                    .background(Color.White)
+                                                                                    .clickable { searchQuery = "" },
+                                                                                contentAlignment = Alignment.Center
+                                                                            ) {
+                                                                                Icon(
+                                                                                    imageVector = Icons.Default.Close,
+                                                                                    contentDescription = "Hapus Pencarian",
+                                                                                    tint = Color(0xFFD32F2F),
+                                                                                    modifier = Modifier.size(11.dp)
+                                                                                )
+                                                                            }
+                                                                        }
                                                                     }
                                                                 }
 
@@ -1440,8 +1458,26 @@ fun HomeScreen(
                                                                                 innerTextField()
                                                                             }
                                                                         },
-                                                                        modifier = Modifier.fillMaxWidth()
+                                                                        modifier = Modifier.weight(1f)
                                                                     )
+                                                                    if (searchQuery.isNotEmpty()) {
+                                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                                        Box(
+                                                                            modifier = Modifier
+                                                                                .size(18.dp)
+                                                                                .clip(CircleShape)
+                                                                                .background(Color.White)
+                                                                                .clickable { searchQuery = "" },
+                                                                            contentAlignment = Alignment.Center
+                                                                        ) {
+                                                                            Icon(
+                                                                                imageVector = Icons.Default.Close,
+                                                                                contentDescription = "Hapus Pencarian",
+                                                                                tint = Color(0xFFD32F2F),
+                                                                                modifier = Modifier.size(11.dp)
+                                                                            )
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
 

@@ -120,9 +120,39 @@ data class Product(
             categoryName: String? = null,
             productName: String? = null
         ): Boolean {
-            // 1. Smart Check Product Name
-            if (!productName.isNullOrBlank()) {
-                val pName = productName.trim().uppercase()
+            val cNameUpper = categoryName?.trim()?.uppercase() ?: ""
+            val pNameUpper = productName?.trim()?.uppercase() ?: ""
+
+            // 1. Food Keywords & Food Category Exclusions (Force DAPUR if food/snack/topping keywords present)
+            val foodKeywords = listOf(
+                "ROTI", "NASI", "MIE", "AYAM", "BURGER", "PIZZA", "SNACK", "PISANG",
+                "MARTABAK", "DONUT", "DONAT", "CAKE", "PANCAKE", "WAFFLE", "PASTA",
+                "GEPREK", "IKAN", "BOLA", "KENTANG", "CHICKEN", "FRIES", "TOAST",
+                "TOPING", "TOPPING", "CEMILAN", "MAKANAN", "FOOD", "DESSERT", "TAHU"
+            )
+
+            val isFoodCategory = cNameUpper.contains("MAKANAN") || cNameUpper.contains("FOOD") ||
+                    cNameUpper.contains("SNACK") || cNameUpper.contains("CEMILAN") ||
+                    cNameUpper.contains("DESSERT") || cNameUpper.contains("ROTI")
+
+            val isFoodProduct = foodKeywords.any { pNameUpper.contains(it) }
+
+            // If explicitly food product or food category, force DAPUR
+            if (isFoodCategory || isFoodProduct) {
+                return false
+            }
+
+            // 2. Smart Check Category Name from backend for drink keywords
+            if (cNameUpper.isNotBlank()) {
+                if (cNameUpper.contains("MINUM") || cNameUpper.contains("DRINK") ||
+                    cNameUpper.contains("BAR") || cNameUpper.contains("BEVERAGE") ||
+                    cNameUpper.contains("KOPI") || cNameUpper.contains("TEA")) {
+                    return true
+                }
+            }
+
+            // 3. Smart Check Product Name for drink keywords
+            if (pNameUpper.isNotBlank()) {
                 val drinkKeywords = listOf(
                     "CHOCOLATE", "CHOCO", "COKLAT", "MINUM", "DRINK", "TEA", "TEH",
                     "COFFEE", "KOPI", "LATTE", "CAPPUCCINO", "EXPRESSO", "ESPRESSO",
@@ -131,18 +161,10 @@ data class Product(
                     "BEVERAGE", "WATER", "MOCKTAIL", "MOJITO", "SMOOTHIE", "MILKSHAKE",
                     "THAI TEA", "GREEN TEA", "THIRST", "FRAPPUCCINO"
                 )
-                if (drinkKeywords.any { pName.contains(it) }) return true
+                if (drinkKeywords.any { pNameUpper.contains(it) }) return true
             }
 
-            // 2. Smart Check Category Name from backend
-            if (!categoryName.isNullOrBlank()) {
-                val cName = categoryName.trim().uppercase()
-                if (cName.contains("MINUM") || cName.contains("DRINK") || cName.contains("BAR") || cName.contains("BEVERAGE") || cName.contains("KOPI") || cName.contains("TEA")) {
-                    return true
-                }
-            }
-
-            // 3. Fallback Check Category ID
+            // 4. Fallback Check Category ID
             if (categoryId != null) {
                 val idStr = categoryId.toString().trim().lowercase()
                 val idInt = idStr.toIntOrNull()
