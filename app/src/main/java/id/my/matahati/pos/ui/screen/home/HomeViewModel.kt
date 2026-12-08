@@ -525,80 +525,86 @@ class HomeViewModel : ViewModel() {
         printerError = null
 
         viewModelScope.launch {
-            val connectionManager = id.my.matahati.pos.data.printer.PrinterConnectionManager(context)
-            val formatter = id.my.matahati.pos.data.printer.EscPosFormatter()
+            try {
+                val connectionManager = id.my.matahati.pos.data.printer.PrinterConnectionManager(context)
+                val formatter = id.my.matahati.pos.data.printer.EscPosFormatter()
 
-            var anyFailure = false
-            val errors = mutableListOf<String>()
-            val trxNo = currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo ?: "001"
-            val noteToPrint = orderNote?.ifBlank { null } ?: lastTransaction?.transaction?.orderNote
-            val finalCustName = customerName?.ifBlank { null } ?: lastTransaction?.transaction?.customerName
-            val finalOrderType = orderType?.ifBlank { null } ?: lastTransaction?.transaction?.orderType
-            val finalTableName = tableName?.ifBlank { null } ?: lastTransaction?.transaction?.tableName
-            val finalCashier = cashierName?.ifBlank { null } ?: selectedServedBy?.name ?: "-"
-            var isFirstStation = true
+                var anyFailure = false
+                val errors = mutableListOf<String>()
+                val trxNo = currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo ?: "001"
+                val noteToPrint = orderNote?.ifBlank { null } ?: lastTransaction?.transaction?.orderNote
+                val finalCustName = customerName?.ifBlank { null } ?: lastTransaction?.transaction?.customerName
+                val finalOrderType = orderType?.ifBlank { null } ?: lastTransaction?.transaction?.orderType
+                val finalTableName = tableName?.ifBlank { null } ?: lastTransaction?.transaction?.tableName
+                val finalCashier = cashierName?.ifBlank { null } ?: selectedServedBy?.name ?: "-"
+                var isFirstStation = true
 
-            tickets.forEach { (station, items) ->
-                if (items.isNotEmpty()) {
-                    val targetPrinter = if (station.uppercase() == "BAR") barPrinter else kitchenPrinter
-                    if (targetPrinter != null) {
-                        if (!isFirstStation) {
-                            kotlinx.coroutines.delay(2000) // Delay cetak antar printer
-                        }
-                        isFirstStation = false
-
-                        if (station.uppercase() == "BAR") {
-                            val combinedBarBytes = mutableListOf<Byte>()
-                            items.forEach { item ->
-                                val repeatCount = item.quantity.coerceAtLeast(1)
-                                repeat(repeatCount) {
-                                    val labelBytes = formatter.formatBarItemLabel(
-                                        item = item,
-                                        transactionNo = trxNo,
-                                        remark = orderRemark,
-                                        printType = currentPrintType,
-                                        autoCut = targetPrinter.autoCut
-                                    )
-                                    combinedBarBytes.addAll(labelBytes.toList())
-                                }
+                tickets.forEach { (station, items) ->
+                    if (items.isNotEmpty()) {
+                        val targetPrinter = if (station.uppercase() == "BAR") barPrinter else kitchenPrinter
+                        if (targetPrinter != null) {
+                            if (!isFirstStation) {
+                                kotlinx.coroutines.delay(2000) // Delay cetak antar printer
                             }
-                            if (combinedBarBytes.isNotEmpty()) {
-                                val result = connectionManager.printData(targetPrinter, combinedBarBytes.toByteArray())
+                            isFirstStation = false
+
+                            if (station.uppercase() == "BAR") {
+                                val combinedBarBytes = mutableListOf<Byte>()
+                                items.forEach { item ->
+                                    val repeatCount = item.quantity.coerceAtLeast(1)
+                                    repeat(repeatCount) {
+                                        val labelBytes = formatter.formatBarItemLabel(
+                                            item = item,
+                                            transactionNo = trxNo,
+                                            remark = orderRemark,
+                                            printType = currentPrintType,
+                                            autoCut = targetPrinter.autoCut
+                                        )
+                                        combinedBarBytes.addAll(labelBytes.toList())
+                                    }
+                                }
+                                if (combinedBarBytes.isNotEmpty()) {
+                                    val result = connectionManager.printData(targetPrinter, combinedBarBytes.toByteArray())
+                                    if (result.isFailure) {
+                                        anyFailure = true
+                                        errors.add("BAR: ${result.exceptionOrNull()?.message}")
+                                    }
+                                }
+                            } else {
+                                val singleStationTicket = mapOf(station to items)
+                                val bytes = formatter.formatKitchenTicket(
+                                    tickets = singleStationTicket,
+                                    transactionNo = trxNo,
+                                    customerName = finalCustName,
+                                    tableName = finalTableName,
+                                    orderType = finalOrderType,
+                                    paxCount = paxCount,
+                                    orderNote = noteToPrint,
+                                    printType = currentPrintType,
+                                    autoCut = targetPrinter.autoCut
+                                )
+                                val result = connectionManager.printData(targetPrinter, bytes)
                                 if (result.isFailure) {
                                     anyFailure = true
-                                    errors.add("BAR: ${result.exceptionOrNull()?.message}")
+                                    errors.add("Station $station: ${result.exceptionOrNull()?.message}")
                                 }
                             }
                         } else {
-                            val singleStationTicket = mapOf(station to items)
-                            val bytes = formatter.formatKitchenTicket(
-                                tickets = singleStationTicket,
-                                transactionNo = trxNo,
-                                customerName = finalCustName,
-                                tableName = finalTableName,
-                                orderType = finalOrderType,
-                                paxCount = paxCount,
-                                orderNote = noteToPrint,
-                                printType = currentPrintType,
-                                autoCut = targetPrinter.autoCut
-                            )
-                            val result = connectionManager.printData(targetPrinter, bytes)
-                            if (result.isFailure) {
-                                anyFailure = true
-                                errors.add("Station $station: ${result.exceptionOrNull()?.message}")
-                            }
+                            anyFailure = true
+                            errors.add("Printer untuk station $station belum diatur.")
                         }
-                    } else {
-                        anyFailure = true
-                        errors.add("Printer untuk station $station belum diatur.")
                     }
                 }
-            }
 
-            if (anyFailure) {
-                printerError = "Gagal mencetak pesanan: ${errors.joinToString(", ")}"
+                if (anyFailure) {
+                    printerError = "Gagal mencetak pesanan: ${errors.joinToString(", ")}"
+                }
+            } catch (e: Throwable) {
+                Log.e("HomeViewModel", "Gagal mencetak tiket dapur/bar: ${e.message}", e)
+                printerError = "Terjadi kesalahan saat mencetak: ${e.message}"
+            } finally {
+                isPrinting = false
             }
-            isPrinting = false
         }
     }
 
@@ -627,7 +633,11 @@ class HomeViewModel : ViewModel() {
             for (i in products.indices) {
                 val prod = products[i]
                 val matchedCategory = categories.find { it.id == prod.categoryId }
-                val newStation = Product.getStationForCategoryId(prod.categoryId)
+                val newStation = Product.getStationForCategoryId(
+                    categoryId = prod.categoryId,
+                    categoryName = matchedCategory?.name,
+                    productName = prod.name
+                )
 
                 if (matchedCategory != null && (prod.category != matchedCategory || prod.stationName != newStation)) {
                     products[i] = prod.copy(
@@ -1875,7 +1885,10 @@ class HomeViewModel : ViewModel() {
         val items = transaction.details?.map { detail ->
             // Try to find the original product to get the correct station name
             val originalProduct = products.find { it.id == detail.productId }
-            val station = originalProduct?.stationName ?: Product.getStationForCategoryId(detail.productId)
+            val station = originalProduct?.stationName ?: Product.getStationForCategoryId(
+                categoryId = detail.productId,
+                productName = detail.productName
+            )
             val isCombo = originalProduct?.isCombo ?: false
             val comboItems = originalProduct?.comboItems ?: emptyList()
 
@@ -1963,11 +1976,12 @@ class HomeViewModel : ViewModel() {
         }
         
         if (tickets.isNotEmpty()) {
-            receiptTickets = tickets.mapValues { it.value.toList() }.toMutableMap()
+            val snapshotTickets = tickets.mapValues { it.value.toList() }
+            receiptTickets = snapshotTickets.toMutableMap()
             currentPrintType = if (type == "PERUBAHAN") "PERUBAHAN PESANAN" else "CETAK ULANG PESANAN"
             showKitchenPrintDialog = false
             if (context != null && !isShowPrintPreviewEnabled(context)) {
-                printKitchenTickets(context, receiptTickets, lastTransaction?.transaction?.orderNote)
+                printKitchenTickets(context, snapshotTickets, lastTransaction?.transaction?.orderNote)
                 closeSimulatedReceipt(context, userName, outletName, onAutoFinishCheckout)
             } else {
                 showSimulatedReceipt = true

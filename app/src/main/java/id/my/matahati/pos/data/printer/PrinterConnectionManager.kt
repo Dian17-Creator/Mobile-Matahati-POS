@@ -45,8 +45,8 @@ class PrinterConnectionManager(private val context: Context) {
                 val ip = printer.address
                 val port = printer.port ?: 9100
                 val socket = Socket()
-                // Timeout 3 detik untuk test connection TCP
-                socket.connect(InetSocketAddress(ip, port), 3000)
+                socket.soTimeout = 5000
+                socket.connect(InetSocketAddress(ip, port), 5000)
                 socket.close()
                 Result.success("Printer ${printer.name} (TCP/IP) berhasil terhubung.")
             } catch (e: Exception) {
@@ -82,58 +82,89 @@ class PrinterConnectionManager(private val context: Context) {
     @SuppressLint("MissingPermission")
     suspend fun printData(printer: LocalPrinter, data: ByteArray): Result<Unit> = withContext(Dispatchers.IO) {
         val copies = printer.copies.coerceAtLeast(1)
+        val maxRetries = 3
+        var lastException: Exception? = null
+
         if (printer.type == PrinterType.TCP_IP) {
-            var socket: Socket? = null
-            try {
-                val ip = printer.address
-                val port = printer.port ?: 9100
-                socket = Socket()
-                socket.connect(InetSocketAddress(ip, port), 3000)
-                val out = socket.getOutputStream()
-                repeat(copies) { i ->
-                    out.write(data)
-                    out.flush()
-                    if (i < copies - 1) {
-                        kotlinx.coroutines.delay(500)
+            val ip = printer.address
+            val port = printer.port ?: 9100
+
+            for (attempt in 1..maxRetries) {
+                var socket: Socket? = null
+                try {
+                    socket = Socket()
+                    socket.soTimeout = 5000
+                    socket.connect(InetSocketAddress(ip, port), 5000)
+                    val out = socket.getOutputStream()
+                    repeat(copies) { i ->
+                        out.write(data)
+                        out.flush()
+                        if (i < copies - 1) {
+                            kotlinx.coroutines.delay(500)
+                        }
+                    }
+                    // Delay 350ms to ensure all TCP ACK packets reach printer hardware memory
+                    kotlinx.coroutines.delay(350)
+                    return@withContext Result.success(Unit)
+                } catch (e: Exception) {
+                    lastException = e
+                    Log.w("PrinterConnection", "TCP/IP print attempt $attempt/$maxRetries failed for ${printer.name}: ${e.message}")
+                    if (attempt < maxRetries) {
+                        kotlinx.coroutines.delay(attempt * 600L) // Backoff delay (600ms, 1200ms)
+                    }
+                } finally {
+                    try {
+                        socket?.close()
+                    } catch (e: Exception) {
+                        // ignore
                     }
                 }
-                kotlinx.coroutines.delay(100)
-                Result.success(Unit)
-            } catch (e: Exception) {
-                Log.e("PrinterConnection", "TCP/IP print failed: ${e.message}", e)
-                Result.failure(Exception("Gagal mencetak ke printer TCP/IP."))
-            } finally {
-                try {
-                    socket?.close()
-                } catch (e: Exception) {}
             }
+
+            Log.e("PrinterConnection", "All TCP/IP print retries failed: ${lastException?.message}", lastException)
+            return@withContext Result.failure(
+                Exception("Gagal mencetak ke printer TCP/IP (${printer.name}). Periksa jaringan Wi-Fi/LAN dan IP ${printer.address}.")
+            )
         } else {
             // Bluetooth
-            var socket: BluetoothSocket? = null
-            try {
-                if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled) {
-                    return@withContext Result.failure(Exception("Bluetooth tidak aktif atau tidak didukung."))
-                }
-                val device = bluetoothAdapter.getRemoteDevice(printer.address)
-                socket = connectBluetoothSocket(device)
-                val out = socket.outputStream
-                repeat(copies) { i ->
-                    out.write(data)
-                    out.flush()
-                    if (i < copies - 1) {
-                        kotlinx.coroutines.delay(500)
+            if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled) {
+                return@withContext Result.failure(Exception("Bluetooth tidak aktif atau tidak didukung."))
+            }
+
+            for (attempt in 1..maxRetries) {
+                var socket: BluetoothSocket? = null
+                try {
+                    val device = bluetoothAdapter.getRemoteDevice(printer.address)
+                    socket = connectBluetoothSocket(device)
+                    val out = socket.outputStream
+                    repeat(copies) { i ->
+                        out.write(data)
+                        out.flush()
+                        if (i < copies - 1) {
+                            kotlinx.coroutines.delay(500)
+                        }
+                    }
+                    kotlinx.coroutines.delay(350)
+                    return@withContext Result.success(Unit)
+                } catch (e: Exception) {
+                    lastException = e
+                    Log.w("PrinterConnection", "Bluetooth print attempt $attempt/$maxRetries failed for ${printer.name}: ${e.message}")
+                    if (attempt < maxRetries) {
+                        kotlinx.coroutines.delay(attempt * 800L)
+                    }
+                } finally {
+                    try {
+                        socket?.close()
+                    } catch (e: Exception) {
+                        // ignore
                     }
                 }
-                kotlinx.coroutines.delay(100)
-                Result.success(Unit)
-            } catch (e: Exception) {
-                Log.e("PrinterConnection", "Bluetooth print failed: ${e.message}", e)
-                Result.failure(Exception("Gagal mencetak ke printer Bluetooth (${printer.name}). Pastikan printer nyala, di-pair, dan tidak terkunci aplikasi lain."))
-            } finally {
-                try {
-                    socket?.close()
-                } catch (e: Exception) {}
             }
+
+            Log.e("PrinterConnection", "All Bluetooth print retries failed: ${lastException?.message}", lastException)
+            return@withContext Result.failure(
+                Exception("Gagal mencetak ke printer Bluetooth (${printer.name}). Pastikan printer nyala, di-pair, dan tidak terkunci aplikasi lain.")
+            )
         }
     }
 

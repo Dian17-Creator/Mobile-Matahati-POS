@@ -192,6 +192,20 @@ class EscPosFormatter(private val cols: Int = 32) {
         val isDualPayment = !payment2Name.isNullOrBlank()
         val salesPayments = trx.salesPayments
 
+        fun formatPaymentLabelWithNote(pName: String): String {
+            val upperPName = pName.uppercase().replace(" ", "").replace("_", "")
+            val upperOrderType = (trx.orderType ?: "").uppercase().replace(" ", "").replace("_", "")
+            val note = trx.orderNote?.trim()
+            val isDelivery3 = upperPName.contains("GOFOOD") || upperPName.contains("GRABFOOD") || upperPName.contains("SHOPEEFOOD") ||
+                    upperOrderType.contains("GOFOOD") || upperOrderType.contains("GRABFOOD") || upperOrderType.contains("SHOPEEFOOD")
+
+            return if (isDelivery3 && !note.isNullOrBlank()) {
+                "$pName ($note)"
+            } else {
+                pName
+            }
+        }
+
         val totalPaid = trx.paidAmount.toDoubleOrNull() ?: 0.0
         val grandTotalNum = trx.grandTotal.toDoubleOrNull() ?: 0.0
         val changeCalculated = maxOf(0.0, totalPaid - grandTotalNum)
@@ -200,17 +214,21 @@ class EscPosFormatter(private val cols: Int = 32) {
         if (!salesPayments.isNullOrEmpty() && salesPayments.size > 1) {
             salesPayments.forEachIndexed { index, sp ->
                 val pName = sp.paymentMethod?.cname ?: "Bayar ${index + 1}"
-                out.addAll(drawTwoColumns(pName, "Rp. ${formatNum(sp.amount.toString())}").toByteArray().toList())
+                val displayPName = formatPaymentLabelWithNote(pName)
+                out.addAll(drawTwoColumns(displayPName, "Rp. ${formatNum(sp.amount.toString())}").toByteArray().toList())
             }
             out.addAll(drawTwoColumns("Kembalian", "Rp. ${formatNum(changeToDisplay.toString())}").toByteArray().toList())
         } else if (isDualPayment) {
             val dpVal = if (trx.dpAmount > 0) trx.dpAmount else totalPaid / 2
             val secondVal = maxOf(0.0, totalPaid - dpVal)
-            out.addAll(drawTwoColumns(payment1Name, "Rp. ${formatNum(dpVal.toString())}").toByteArray().toList())
-            out.addAll(drawTwoColumns(payment2Name!!, "Rp. ${formatNum(secondVal.toString())}").toByteArray().toList())
+            val displayP1 = formatPaymentLabelWithNote(payment1Name)
+            val displayP2 = formatPaymentLabelWithNote(payment2Name!!)
+            out.addAll(drawTwoColumns(displayP1, "Rp. ${formatNum(dpVal.toString())}").toByteArray().toList())
+            out.addAll(drawTwoColumns(displayP2, "Rp. ${formatNum(secondVal.toString())}").toByteArray().toList())
             out.addAll(drawTwoColumns("Kembalian", "Rp. ${formatNum(changeToDisplay.toString())}").toByteArray().toList())
         } else {
-            out.addAll(drawTwoColumns(payment1Name, "Rp. ${formatNum(trx.paidAmount)}").toByteArray().toList())
+            val displayP1 = formatPaymentLabelWithNote(payment1Name)
+            out.addAll(drawTwoColumns(displayP1, "Rp. ${formatNum(trx.paidAmount)}").toByteArray().toList())
             if (payment1Name.equals("Tunai", ignoreCase = true) || changeToDisplay > 0 || totalPaid > 0) {
                 out.addAll(drawTwoColumns("Kembalian", "Rp. ${formatNum(changeToDisplay.toString())}").toByteArray().toList())
             }

@@ -307,7 +307,8 @@ fun PaymentScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(16.dp),
+                        .padding(16.dp)
+                        .navigationBarsPadding(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Left Column: Payment Methods Selection
@@ -512,23 +513,23 @@ fun PaymentScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(16.dp),
+                                .padding(12.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     text = "DETAIL PEMBAYARAN",
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.Gray
                                 )
 
-                                // Total Tagihan Card
+                                // Total Tagihan Card (Compact)
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = Color(0xFFE0F7FA),
@@ -537,15 +538,15 @@ fun PaymentScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(14.dp),
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Total Tagihan", fontWeight = FontWeight.Bold, color = Color.DarkGray)
+                                        Text("Total Tagihan", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.DarkGray)
                                         Text(
                                             text = "Rp ${formatter.format(grandTotal)}",
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 18.sp,
+                                            fontSize = 16.sp,
                                             color = AppPrimaryColor
                                         )
                                     }
@@ -555,7 +556,7 @@ fun PaymentScreen(
                                     // Row Side-by-Side: Nominal 1 (Left) & Nominal 2 (Right)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
@@ -570,9 +571,10 @@ fun PaymentScreen(
                                                 onValueChange = {},
                                                 readOnly = true,
                                                 enabled = false,
-                                                label = { Text("Nominal 1 (${selectedPayment1?.name ?: ""})") },
+                                                singleLine = true,
+                                                label = { Text("Nominal 1 (${selectedPayment1?.name ?: ""})", fontSize = 11.sp) },
                                                 modifier = Modifier.fillMaxWidth(),
-                                                textStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppPrimaryColor),
+                                                textStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppPrimaryColor),
                                                 colors = OutlinedTextFieldDefaults.colors(
                                                     disabledBorderColor = if (activeInputTarget == 1) AppPrimaryColor else Color.LightGray,
                                                     disabledLabelColor = if (activeInputTarget == 1) AppPrimaryColor else Color.Gray,
@@ -594,9 +596,10 @@ fun PaymentScreen(
                                                 onValueChange = {},
                                                 readOnly = true,
                                                 enabled = false,
-                                                label = { Text("Nominal 2 (${selectedPayment2?.name ?: ""})") },
+                                                singleLine = true,
+                                                label = { Text("Nominal 2 (${selectedPayment2?.name ?: ""})", fontSize = 11.sp) },
                                                 modifier = Modifier.fillMaxWidth(),
-                                                textStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100)),
+                                                textStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100)),
                                                 colors = OutlinedTextFieldDefaults.colors(
                                                     disabledBorderColor = if (activeInputTarget == 2) Color(0xFFE65100) else Color.LightGray,
                                                     disabledLabelColor = if (activeInputTarget == 2) Color(0xFFE65100) else Color.Gray,
@@ -611,16 +614,17 @@ fun PaymentScreen(
                                             value = "Rp ${formatter.format(paidAmount1)}",
                                             onValueChange = {},
                                             readOnly = true,
-                                            label = { Text("Nominal Pembayaran") },
+                                            singleLine = true,
+                                            label = { Text("Nominal Pembayaran", fontSize = 12.sp) },
                                             modifier = Modifier.fillMaxWidth(),
-                                            textStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                            textStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         )
                                     } else {
                                         Text(
                                             text = "Pembayaran non-tunai (${selectedPayment1?.name}) akan diproses secara otomatis sesuai total tagihan.",
                                             color = Color.Gray,
-                                            fontSize = 14.sp,
-                                            modifier = Modifier.padding(vertical = 16.dp)
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.padding(vertical = 8.dp)
                                         )
                                     }
                                 }
@@ -629,7 +633,7 @@ fun PaymentScreen(
                                 if (isDualPayment || isCash1) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         listOf(10000.0, 20000.0, 50000.0, 100000.0).forEach { nominal ->
                                             OutlinedButton(
@@ -642,12 +646,15 @@ fun PaymentScreen(
                                                         isInitialTarget2 = false
                                                     }
                                                 },
-                                                modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(8.dp)
+                                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(32.dp),
+                                                shape = RoundedCornerShape(6.dp)
                                             ) {
                                                 Text(
                                                     text = "${(nominal / 1000).toInt()}rb",
-                                                    fontSize = 12.sp,
+                                                    fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }
@@ -661,14 +668,14 @@ fun PaymentScreen(
                                         listOf("C", "0", "BS")
                                     )
                                     Column(
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .weight(1f)
                                     ) {
                                         keys.forEach { row ->
                                             Row(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .weight(1f)
@@ -677,17 +684,18 @@ fun PaymentScreen(
                                                     Button(
                                                         onClick = { appendKey(key) },
                                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F0F0)),
-                                                        shape = RoundedCornerShape(8.dp),
+                                                        shape = RoundedCornerShape(6.dp),
                                                         modifier = Modifier
                                                             .weight(1f)
-                                                            .height(85.dp)
+                                                            .heightIn(min = 40.dp)
+                                                            .fillMaxHeight()
                                                     ) {
                                                         if (key == "BS") {
                                                             Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "Delete", tint = Color.DarkGray)
                                                         } else {
                                                             Text(
                                                                 text = key,
-                                                                fontSize = 20.sp,
+                                                                fontSize = 18.sp,
                                                                 fontWeight = FontWeight.Bold,
                                                                 color = Color.DarkGray
                                                             )
