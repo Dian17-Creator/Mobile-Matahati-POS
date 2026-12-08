@@ -246,6 +246,20 @@ fun ReceiptDialog(
                                         ?: paymentMethods.find { it.id == trx.nidPaymentDual }?.name
                                     val payment2Name = resolvedPayment2Name?.uppercase()
 
+                                    val formatPaymentLabelWithNote: (String) -> String = { pName ->
+                                        val upperPName = pName.uppercase().replace(" ", "").replace("_", "")
+                                        val upperOrderType = (trx.orderType ?: "").uppercase().replace(" ", "").replace("_", "")
+                                        val note = trx.orderNote?.trim()
+                                        val isDelivery3 = upperPName.contains("GOFOOD") || upperPName.contains("GRABFOOD") || upperPName.contains("SHOPEEFOOD") ||
+                                                upperOrderType.contains("GOFOOD") || upperOrderType.contains("GRABFOOD") || upperOrderType.contains("SHOPEEFOOD")
+
+                                        if (isDelivery3 && !note.isNullOrBlank()) {
+                                            "$pName ($note)"
+                                        } else {
+                                            pName
+                                        }
+                                    }
+
                                     val isDual = !payment2Name.isNullOrBlank()
                                     val totalPaid = trx.paidAmount.toDoubleOrNull() ?: 0.0
                                     val grandTotal = trx.grandTotal.toDoubleOrNull() ?: 0.0
@@ -255,11 +269,11 @@ fun ReceiptDialog(
                                     if (isDual) {
                                         val dpVal = if (trx.dpAmount > 0) trx.dpAmount else totalPaid / 2
                                         val secondVal = maxOf(0.0, totalPaid - dpVal)
-                                        RowAmount(payment1Name, "Rp ${formatStringNum(dpVal.toString())}")
-                                        RowAmount(payment2Name!!, "Rp ${formatStringNum(secondVal.toString())}")
+                                        RowAmount(formatPaymentLabelWithNote(payment1Name), "Rp ${formatStringNum(dpVal.toString())}")
+                                        RowAmount(formatPaymentLabelWithNote(payment2Name!!), "Rp ${formatStringNum(secondVal.toString())}")
                                         RowAmount("Kembalian", "Rp ${formatStringNum(changeToDisplay.toString())}")
                                     } else {
-                                        RowAmount(payment1Name, "Rp ${formatStringNum(trx.paidAmount)}")
+                                        RowAmount(formatPaymentLabelWithNote(payment1Name), "Rp ${formatStringNum(trx.paidAmount)}")
                                         if (payment1Name.equals("Tunai", ignoreCase = true) || changeToDisplay > 0 || totalPaid > 0) {
                                             RowAmount("Kembalian", "Rp ${formatStringNum(changeToDisplay.toString())}")
                                         }

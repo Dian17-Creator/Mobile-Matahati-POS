@@ -2444,7 +2444,10 @@ fun HomeScreen(
                         price = detail.price.toDoubleOrNull() ?: 0.0,
                         categoryId = "1",
                         stock = 99,
-                        stationName = Product.getStationForCategoryId(null)
+                        stationName = Product.getStationForCategoryId(
+                            categoryId = null,
+                            productName = detail.productName
+                        )
                     )
                     val (cleanNote, sentQty) = CartItem.parseNoteAndSentQty(detail.note)
                     cartItems.add(

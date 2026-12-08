@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +100,11 @@ fun OlseraEditItemPanel(
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Item Pesanan, 1 = Items Paket, 2 = Add-Ons
     var discountInput by remember { mutableStateOf("0") }
     var isPercentageDiscount by remember { mutableStateOf(false) }
+
+    // Auto-Save: Setiap kali kuantitas atau catatan berubah, langsung update data keranjang
+    LaunchedEffect(quantity, note) {
+        onConfirmUpdate(quantity, note)
+    }
 
     if (showDeleteConfirm) {
         AlertDialog(
