@@ -49,6 +49,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.my.matahati.pos.data.printer.BluetoothPrinterManager
 import id.my.matahati.pos.model.CartItem
+import id.my.matahati.pos.model.expanded
 import id.my.matahati.pos.model.Category
 import id.my.matahati.pos.model.Product
 import id.my.matahati.pos.ui.screen.report.ProductSalesSummaryScreen
@@ -98,7 +99,8 @@ fun HomeScreen(
     var selectedCategoryId by remember { mutableStateOf("all") }
     var orderType by remember { mutableStateOf("") }
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val isTabletScreen = configuration.screenWidthDp >= 600
+    // Phone landscape (lebar >= 600 tapi tinggi pendek) tetap dianggap phone
+    val isTabletScreen = configuration.screenWidthDp >= 600 && configuration.screenHeightDp >= 480
 
     var showOrderTypeDialog by remember { mutableStateOf(false) }
     var selectedRightTab by remember { mutableStateOf("Produk") }
@@ -144,6 +146,10 @@ fun HomeScreen(
     var customerToEdit by remember { mutableStateOf<id.my.matahati.pos.model.Customer?>(null) }
     var showEditCustomerPanel by remember { mutableStateOf(false) }
     var selectedVoucher by remember { mutableStateOf<id.my.matahati.pos.model.Voucher?>(null) }
+    // Reward loyalty yang ditebus di keranjang (satu elemen = satu unit tebusan). Poin baru terpotong saat transaksi tersimpan.
+    val redeemedRewards = remember { mutableStateListOf<id.my.matahati.pos.model.RedeemedReward>() }
+    var editingRedeemedIndex by remember { mutableStateOf<Int?>(null) }
+    var showTebusPointDialog by remember { mutableStateOf(false) }
     var manualDiscountInput by remember { mutableStateOf("") }
     var showPdfConfirmDialog by remember { mutableStateOf(false) }
     
@@ -158,6 +164,7 @@ fun HomeScreen(
         selectedVoucher = null
         manualDiscountInput = ""
         orderNote = ""
+        orderRemark = ""
         viewModel.currentDraftId = null
         viewModel.showPaymentScreen = false
 
@@ -177,7 +184,7 @@ fun HomeScreen(
         shiftViewModel.checkCurrentShift(newOutletIdStr, context = context, userId = viewModel.selectedServedBy?.nidUser)
         viewModel.fetchHeldOrders(newOutletIdStr)
         viewModel.loadServedByUsers(outletIdInt, currentUserId = userId, currentUserName = userName)
-        viewModel.startBackgroundPesananSync(context, newOutletIdStr)
+        viewModel.pesananRealtime.startBackgroundSync(newOutletIdStr)
     }
 
     val selectedCategoryName = categories.find { it.id == selectedCategoryId }?.name ?: "Semua Kategori"
@@ -239,6 +246,7 @@ fun HomeScreen(
         selectedVoucher = null
         manualDiscountInput = ""
         orderNote = ""
+        orderRemark = ""
         viewModel.currentDraftId = null
         viewModel.showPaymentScreen = false
     }
@@ -273,7 +281,7 @@ fun HomeScreen(
         viewModel.fetchData(activeNidOutlet)
         viewModel.loadServedByUsers(outletId, currentUserId = userId, currentUserName = userName)
         viewModel.fetchHeldOrders(activeNidOutlet)
-        viewModel.startBackgroundPesananSync(context, activeNidOutlet)
+        viewModel.pesananRealtime.startBackgroundSync(activeNidOutlet)
         shiftViewModel.checkCurrentShift(activeNidOutlet, context = context, userId = viewModel.selectedServedBy?.nidUser)
     }
 
@@ -475,7 +483,8 @@ fun HomeScreen(
         derivedStateOf { cartItems.sumOf { it.totalPrice } }
     }
 
-    val discountAmount by remember {
+    // Diskon voucher + manual (dikirim ke server sebagai ndiscount; diskon reward dihitung server).
+    val baseDiscountAmount by remember {
         derivedStateOf {
             val voucherDiscount = selectedVoucher?.let { voucher ->
                 val isCustTypeEligible = voucher.isEligibleForCustomer(selectedCustomer)
@@ -529,6 +538,85 @@ fun HomeScreen(
         }
     }
 
+    // Diskon reward dihitung setelah voucher dan diskon manual, sama dengan perhitungan backend.
+    val rewardDiscountAmount by remember {
+        derivedStateOf {
+            id.my.matahati.pos.model.LoyaltyCalculator.discountFor(
+                redeemedRewards.expanded(),
+                cartSubtotal - baseDiscountAmount
+            )
+        }
+    }
+
+    // Total diskon untuk pratinjau pajak/total dan struk cek.
+    val discountAmount by remember {
+        derivedStateOf { baseDiscountAmount + rewardDiscountAmount }
+    }
+
+    // Saldo poin berubah saat pelanggan atau outlet berganti: bersihkan tebusan lama lalu muat ulang dari server.
+    LaunchedEffect(selectedCustomer?.id, activeNidOutlet) {
+        redeemedRewards.clear()
+        viewModel.resetLoyaltyClientRef()
+        viewModel.fetchLoyaltyRewards(activeNidOutlet, selectedCustomer?.id)
+    }
+
+    // Nama pelanggan di header keranjang beserta saldo poin, mis. "Deny Susilo (536 pts)".
+    val customerHeaderLabel = selectedCustomer?.name?.let { name ->
+        val balance = viewModel.loyaltyBalance
+        if (balance != null) {
+            val formatter = java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag("id-ID"))
+            formatter.maximumFractionDigits = 2
+            "$name (${formatter.format(balance)} pts)"
+        } else {
+            name
+        }
+    } ?: ""
+
+    // Item tebusan diedit lewat panel edit item yang sama dengan item biasa (qty = jumlah unit tebusan, catatan, hapus).
+    val openRedeemedEditor: (Int) -> Unit = { index ->
+        redeemedRewards.getOrNull(index)?.let { entry ->
+            val reward = entry.reward
+            val productId = reward.productId?.toString().orEmpty()
+            val product = viewModel.products.find { it.id == productId }
+                ?: Product(
+                    id = productId,
+                    name = reward.productName ?: reward.name,
+                    price = 0.0,
+                    categoryId = "1",
+                    stock = 0,
+                    ftrackStock = false
+                )
+            selectedCartItem = CartItem(
+                product = product,
+                quantity = entry.units,
+                note = entry.note,
+                customDeliveryPrice = 0.0
+            )
+            editingRedeemedIndex = index
+            showEditDialog = true
+        }
+    }
+
+    // Batas jumlah unit untuk tebusan yang sedang diedit: sisa poin menentukan berapa unit lagi yang bisa ditambah.
+    val editingRedeemedMaxUnits: Int? = editingRedeemedIndex?.let { index ->
+        redeemedRewards.getOrNull(index)?.let { entry ->
+            val otherPoints = redeemedRewards.filterIndexed { i, _ -> i != index }.expanded().sumOf { it.pointRequired }
+            val available = (viewModel.loyaltyBalance ?: 0.0) - otherPoints
+            if (entry.reward.pointRequired <= 0.0) {
+                Int.MAX_VALUE
+            } else {
+                kotlin.math.floor((available + 0.0001) / entry.reward.pointRequired).toInt().coerceAtLeast(entry.units.coerceAtMost(1))
+            }
+        }
+    }
+
+    // Checkout berhasil: tebusan sudah tercatat di server, kosongkan dari keranjang.
+    LaunchedEffect(viewModel.checkoutSuccessCount) {
+        if (viewModel.checkoutSuccessCount > 0) {
+            redeemedRewards.clear()
+        }
+    }
+
     LaunchedEffect(selectedCustomer?.id, selectedCustomer?.nidType, cartItems.size, cartSubtotal) {
         selectedVoucher?.let { voucher ->
             val isCustTypeEligible = voucher.isEligibleForCustomer(selectedCustomer)
@@ -563,8 +651,14 @@ fun HomeScreen(
         derivedStateOf { taxCalculationResult.grandTotal }
     }
 
+    // Tombol back Android di halaman Pesanan Real-Time kembali ke kasir, bukan keluar aplikasi
+    androidx.activity.compose.BackHandler(enabled = currentScreen == "pesanan_realtime") {
+        currentScreen = "pos"
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isTablet = maxWidth >= 600.dp
+        // Phone landscape (lebar >= 600 tapi tinggi pendek) tetap dianggap phone
+        val isTablet = maxWidth >= 600.dp && maxHeight >= 480.dp
 
         LaunchedEffect(viewModel.transactionHistory.size, filteredTransactions.size, isTablet, currentScreen) {
             if (isTablet && currentScreen == "transaksi" && filteredTransactions.isNotEmpty()) {
@@ -583,6 +677,7 @@ fun HomeScreen(
             selectedVoucher = null
             manualDiscountInput = ""
             orderNote = ""
+            orderRemark = ""
             viewModel.currentDraftId = null
             viewModel.showPaymentScreen = false
 
@@ -602,7 +697,7 @@ fun HomeScreen(
             shiftViewModel.checkCurrentShift(newOutletIdStr, context = context, userId = viewModel.selectedServedBy?.nidUser)
             viewModel.fetchHeldOrders(newOutletIdStr)
             viewModel.loadServedByUsers(outletIdInt, currentUserId = userId, currentUserName = userName)
-            viewModel.startBackgroundPesananSync(context, newOutletIdStr)
+            viewModel.pesananRealtime.startBackgroundSync(newOutletIdStr)
         }
 
         ModalNavigationDrawer(
@@ -666,8 +761,8 @@ fun HomeScreen(
                                     viewModel.fetchRestoTables(activeNidOutlet)
                                     showTableInputDialog = true
                                 },
-                                onPesananClick = { viewModel.showPesananDialog = true },
-                                hasActivePesanan = viewModel.activeRealtimePesanan.isNotEmpty(),
+                                onPesananClick = { currentScreen = "pesanan_realtime" },
+                                hasActivePesanan = viewModel.pesananRealtime.activeOrders.isNotEmpty(),
                                 remark = orderRemark,
                                 onRemarkClick = { showOrderRemarkDialog = true },
                                 selectedRightTab = selectedRightTab,
@@ -708,10 +803,10 @@ fun HomeScreen(
                 AnimatedContent(
                     targetState = currentScreen,
                     transitionSpec = {
-                        if (targetState == "transaksi_detail" || targetState == "ringkasan_penjualan_produk") {
+                        if (targetState == "transaksi_detail" || targetState == "ringkasan_penjualan_produk" || targetState == "pesanan_realtime") {
                             slideInHorizontally(initialOffsetX = { it }) + fadeIn() togetherWith
                             slideOutHorizontally(targetOffsetX = { -it / 2 }) + fadeOut()
-                        } else if (initialState == "transaksi_detail" || initialState == "ringkasan_penjualan_produk") {
+                        } else if (initialState == "transaksi_detail" || initialState == "ringkasan_penjualan_produk" || initialState == "pesanan_realtime") {
                             slideInHorizontally(initialOffsetX = { -it / 2 }) + fadeIn() togetherWith
                             slideOutHorizontally(targetOffsetX = { it }) + fadeOut()
                         } else {
@@ -877,6 +972,33 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                            "pesanan_realtime" -> {
+                                val pesananState = viewModel.pesananRealtime
+                                // Polling hanya selama halaman ini terbuka; otomatis berhenti saat keluar.
+                                LaunchedEffect(activeNidOutlet) {
+                                    while (true) {
+                                        pesananState.refresh(activeNidOutlet, force = true)
+                                        kotlinx.coroutines.delay(PesananRealtimeState.SCREEN_POLL_INTERVAL_MS)
+                                    }
+                                }
+                                LaunchedEffect(Unit) {
+                                    pesananState.messages.collect { message ->
+                                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                PesananRealtimeScreen(
+                                    activeOrders = pesananState.activeOrders,
+                                    completedOrders = pesananState.completedOrders,
+                                    isLoading = pesananState.isLoading,
+                                    isFeatureUnavailable = pesananState.isFeatureUnavailable,
+                                    serverClockOffsetMs = pesananState.serverClockOffsetMs,
+                                    isItemPending = pesananState::isItemPending,
+                                    onBack = { currentScreen = "pos" },
+                                    onRefresh = { pesananState.refreshManually(activeNidOutlet) },
+                                    onToggleItem = pesananState::toggleItem,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                             "shift" -> {
                                 id.my.matahati.pos.ui.screen.shift.ShiftScreen(
                                     shiftViewModel = shiftViewModel,
@@ -987,6 +1109,7 @@ fun HomeScreen(
                                                 onIncreaseQuantity = onIncreaseQuantity,
                                                 onDecreaseQuantity = onDecreaseQuantity,
                                                 onItemClick = { item ->
+                                                    editingRedeemedIndex = null
                                                     selectedCartItem = item
                                                     showEditDialog = true
                                                 },
@@ -1005,7 +1128,7 @@ fun HomeScreen(
                                                             cartItems = cartItems,
                                                             orderType = orderType,
                                                             selectedCustomer = selectedCustomer,
-                                                            discount = discountAmount,
+                                                            discount = baseDiscountAmount,
                                                             tax = taxCalculationResult.taxAmount,
                                                             nidOutlet = activeNidOutlet,
                                                             selectedPayment = viewModel.paymentMethods.find { it.id == viewModel.savedDraftPaymentId },
@@ -1022,6 +1145,7 @@ fun HomeScreen(
                                                                 selectedVoucher = null
                                                                 manualDiscountInput = ""
                                                                 orderNote = ""
+                                                                orderRemark = ""
                                                                 viewModel.currentDraftId = null
                                                                 viewModel.savedDraftDpAmount = null
                                                                 viewModel.savedDraftPaymentDualId = null
@@ -1062,7 +1186,7 @@ fun HomeScreen(
                                                     }
                                                 },
                                                 onCheckoutClick = triggerCheckout,
-                                                selectedCustomerName = selectedCustomer?.name ?: "",
+                                                selectedCustomerName = customerHeaderLabel,
                                                 onCustomerSelected = { customer ->
                                                     selectedCustomer = customer
                                                 },
@@ -1075,7 +1199,7 @@ fun HomeScreen(
                                                 onServedByClick = { viewModel.showServedByDialog = true },
                                                 orderNote = orderNote,
                                                 onOrderNoteClick = { showOrderNoteDialog = true },
-                                                discountAmount = discountAmount,
+                                                discountAmount = baseDiscountAmount,
                                                 taxAmount = taxCalculationResult.taxAmount,
                                                 taxLabel = taxCalculationResult.taxName,
                                                 taxPercent = taxCalculationResult.taxPercent,
@@ -1084,6 +1208,14 @@ fun HomeScreen(
                                                 isManualTaxExempt = viewModel.isManualTaxExempt,
                                                 onManualTaxExemptChange = { viewModel.isManualTaxExempt = it },
                                                 grandTotal = cartGrandTotal,
+                                                redeemedRewards = redeemedRewards.toList(),
+                                                rewardDiscountAmount = rewardDiscountAmount,
+                                                onTebusPointClick = { showTebusPointDialog = true },
+                                                onRemoveRedeemedReward = { index ->
+                                                    if (index in redeemedRewards.indices) redeemedRewards.removeAt(index)
+                                                    viewModel.resetLoyaltyClientRef()
+                                                },
+                                                onRedeemedRewardClick = openRedeemedEditor,
                                                 modifier = Modifier
                                                     .weight(0.40f)
                                                     .fillMaxHeight()
@@ -1647,6 +1779,7 @@ fun HomeScreen(
                                                 modifier = Modifier
                                                     .fillMaxSize()
                                                     .background(Color.White)
+                                                    .navigationBarsPadding()
                                             ) {
                                                 // 1. Header Top Bar (Blue with Close X button, darker shade)
                                                 Surface(
@@ -1721,8 +1854,8 @@ fun HomeScreen(
                                                         HeaderTabItem(
                                                             label = "Pesanan",
                                                             isSelected = false,
-                                                            showRedDot = viewModel.activeRealtimePesanan.isNotEmpty(),
-                                                            onClick = { viewModel.showPesananDialog = true }
+                                                            showRedDot = viewModel.pesananRealtime.activeOrders.isNotEmpty(),
+                                                            onClick = { currentScreen = "pesanan_realtime" }
                                                         )
                                                         HeaderTabItem(
                                                             label = if (orderNote.isNotBlank()) "Remark ($orderNote)" else "Remark",
@@ -1741,10 +1874,15 @@ fun HomeScreen(
                                                     onIncreaseQuantity = onIncreaseQuantity,
                                                     onDecreaseQuantity = onDecreaseQuantity,
                                                     onItemClick = { item ->
+                                                        editingRedeemedIndex = null
                                                         selectedCartItem = item
                                                         showEditDialog = true
                                                     },
                                                     onDiscountClick = { showDiscountDialog = true },
+                                                    onRemoveDiscountClick = {
+                                                        selectedVoucher = null
+                                                        manualDiscountInput = ""
+                                                    },
                                                     onClearCart = { showCancelDialog = true },
                                                     onHoldCart = {
                                                         val isReservation = orderType.uppercase() == "RESERVATION" || orderType.uppercase() == "RESERVASI"
@@ -1753,7 +1891,7 @@ fun HomeScreen(
                                                                 cartItems = cartItems,
                                                                 orderType = orderType,
                                                                 selectedCustomer = selectedCustomer,
-                                                                discount = discountAmount,
+                                                                discount = baseDiscountAmount,
                                                                 tax = taxCalculationResult.taxAmount,
                                                                 nidOutlet = activeNidOutlet,
                                                                 selectedPayment = viewModel.paymentMethods.find { it.id == viewModel.savedDraftPaymentId },
@@ -1770,6 +1908,7 @@ fun HomeScreen(
                                                                     selectedVoucher = null
                                                                     manualDiscountInput = ""
                                                                     orderNote = ""
+                                                                    orderRemark = ""
                                                                     viewModel.currentDraftId = null
                                                                     viewModel.savedDraftDpAmount = null
                                                                     viewModel.savedDraftPaymentDualId = null
@@ -1813,7 +1952,7 @@ fun HomeScreen(
                                                     onCheckoutClick = {
                                                         triggerCheckout()
                                                     },
-                                                    selectedCustomerName = selectedCustomer?.name ?: "",
+                                                    selectedCustomerName = customerHeaderLabel,
                                                     onCustomerSelected = { customer ->
                                                         selectedCustomer = customer
                                                     },
@@ -1826,7 +1965,7 @@ fun HomeScreen(
                                                     onServedByClick = { viewModel.showServedByDialog = true },
                                                     orderNote = orderNote,
                                                     onOrderNoteClick = { showOrderNoteDialog = true },
-                                                    discountAmount = discountAmount,
+                                                    discountAmount = baseDiscountAmount,
                                                     taxAmount = taxCalculationResult.taxAmount,
                                                     taxLabel = taxCalculationResult.taxName,
                                                     taxPercent = taxCalculationResult.taxPercent,
@@ -1835,6 +1974,14 @@ fun HomeScreen(
                                                     isManualTaxExempt = viewModel.isManualTaxExempt,
                                                     onManualTaxExemptChange = { viewModel.isManualTaxExempt = it },
                                                     grandTotal = cartGrandTotal,
+                                                    redeemedRewards = redeemedRewards.toList(),
+                                                    rewardDiscountAmount = rewardDiscountAmount,
+                                                    onTebusPointClick = { showTebusPointDialog = true },
+                                                    onRemoveRedeemedReward = { index ->
+                                                        if (index in redeemedRewards.indices) redeemedRewards.removeAt(index)
+                                                        viewModel.resetLoyaltyClientRef()
+                                                    },
+                                                    onRedeemedRewardClick = openRedeemedEditor,
                                                     modifier = Modifier.fillMaxSize()
                                                 )
                                             }
@@ -2074,20 +2221,77 @@ fun HomeScreen(
                     OlseraEditItemPanel(
                         cartItem = selectedCartItem!!,
                         orderType = orderType,
+                        maxQuantity = if (editingRedeemedIndex != null) editingRedeemedMaxUnits else null,
                         onDismiss = {
                             showEditDialog = false
                             selectedCartItem = null
+                            editingRedeemedIndex = null
                         },
                         onConfirmUpdate = { newQty, newNote ->
-                            onUpdateCartItem(selectedCartItem!!.product.id, newQty, newNote)
+                            val redeemedIndex = editingRedeemedIndex
+                            if (redeemedIndex != null) {
+                                redeemedRewards.getOrNull(redeemedIndex)?.let { entry ->
+                                    val updated = entry.copy(units = newQty.coerceAtLeast(1), note = newNote.trim())
+                                    if (updated != entry) {
+                                        redeemedRewards[redeemedIndex] = updated
+                                        viewModel.resetLoyaltyClientRef()
+                                    }
+                                }
+                            } else {
+                                onUpdateCartItem(selectedCartItem!!.product.id, newQty, newNote)
+                            }
                         },
                         onRemoveItem = {
-                            onRemoveCartItem(selectedCartItem!!.product.id)
+                            val redeemedIndex = editingRedeemedIndex
+                            if (redeemedIndex != null) {
+                                if (redeemedIndex in redeemedRewards.indices) redeemedRewards.removeAt(redeemedIndex)
+                                viewModel.resetLoyaltyClientRef()
+                                editingRedeemedIndex = null
+                            } else {
+                                onRemoveCartItem(selectedCartItem!!.product.id)
+                            }
                         }
                     )
                 }
             }
         }
+    }
+
+    // =============================================================
+    // TEBUS POINT DIALOG
+    // =============================================================
+    if (showTebusPointDialog) {
+        TebusPointDialog(
+            hasCustomer = selectedCustomer != null,
+            hasPhone = viewModel.loyaltyHasPhone && !selectedCustomer?.phone.isNullOrBlank(),
+            isLoading = viewModel.isLoadingLoyalty,
+            errorMessage = viewModel.loyaltyError,
+            isRedemptionEnabled = viewModel.loyaltyRedemptionEnabled,
+            balance = viewModel.loyaltyBalance,
+            rewards = viewModel.loyaltyRewards,
+            redeemedRewards = redeemedRewards.expanded(),
+            onAddReward = { reward ->
+                val remainingPoints = (viewModel.loyaltyBalance ?: 0.0) -
+                    id.my.matahati.pos.model.LoyaltyCalculator.pointsFor(redeemedRewards.expanded())
+                if (reward.redeemable && reward.pointRequired <= remainingPoints + 0.0001) {
+                    // Reward yang sama tanpa catatan digabung menjadi satu baris dengan jumlah unit bertambah.
+                    val existingIndex = redeemedRewards.indexOfFirst { it.reward.nid == reward.nid && it.note.isBlank() }
+                    if (existingIndex >= 0) {
+                        val existing = redeemedRewards[existingIndex]
+                        redeemedRewards[existingIndex] = existing.copy(units = existing.units + 1)
+                    } else {
+                        redeemedRewards.add(id.my.matahati.pos.model.RedeemedReward(reward))
+                    }
+                    viewModel.resetLoyaltyClientRef()
+                }
+            },
+            onClearRedeemed = {
+                redeemedRewards.clear()
+                viewModel.resetLoyaltyClientRef()
+            },
+            onRetry = { viewModel.fetchLoyaltyRewards(activeNidOutlet, selectedCustomer?.id) },
+            onDismiss = { showTebusPointDialog = false }
+        )
     }
 
     // =============================================================
@@ -2274,7 +2478,8 @@ fun HomeScreen(
                     selectedPayment = payment1,
                     selectedPaymentDual = payment2,
                     dpAmount = dpAmount,
-                    discount = discountAmount,
+                    discount = baseDiscountAmount,
+                    redeemedRewards = redeemedRewards.toList(),
                     tax = taxCalculationResult.taxAmount,
                     paidAmount = paidAmount,
                     nidVoucher = selectedVoucher?.id?.toIntOrNull(),
@@ -2320,6 +2525,7 @@ fun HomeScreen(
                             selectedVoucher = null
                             manualDiscountInput = ""
                             orderNote = ""
+                            orderRemark = ""
                             viewModel.currentDraftId = null
                         }
                     )
@@ -2355,6 +2561,7 @@ fun HomeScreen(
                 selectedVoucher = null
                 manualDiscountInput = ""
                 orderNote = ""
+                orderRemark = ""
                 viewModel.currentDraftId = null
             },
             containerColor = Color.White,
@@ -2373,6 +2580,7 @@ fun HomeScreen(
                         selectedVoucher = null
                         manualDiscountInput = ""
                         orderNote = ""
+                        orderRemark = ""
                         viewModel.currentDraftId = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AppPrimaryColor),
@@ -2498,7 +2706,10 @@ fun HomeScreen(
                 viewModel.selectedTable = heldOrder.tableName ?: ""
                 orderType = heldOrder.orderType ?: ""
                 orderNote = heldOrder.orderNote ?: ""
-                selectedCustomer = viewModel.customers.find { it.name == heldOrder.customerName }
+                // Cocokkan lewat ID pelanggan (nama bisa kembar); nama hanya cadangan untuk draft lama tanpa ID.
+                selectedCustomer = heldOrder.nidCustomer
+                    ?.let { customerId -> viewModel.customers.find { it.id == customerId.toString() } }
+                    ?: viewModel.customers.find { it.name == heldOrder.customerName }
                 val draftDiscount = heldOrder.discount.toDoubleOrNull() ?: 0.0
                 if (draftDiscount > 0) {
                     manualDiscountInput = draftDiscount.toLong().toString()
@@ -2530,6 +2741,7 @@ fun HomeScreen(
                     context = context,
                     userName = userName,
                     outletName = outletName ?: "",
+                    orderRemark = orderRemark,
                     onAutoFinishCheckout = null,
                     onUpdateActiveCart = { updatedItems ->
                         // Perbarui status sentQuantity di keranjang lokal
@@ -2572,27 +2784,6 @@ fun HomeScreen(
             },
             onDismiss = {
                 viewModel.showSimulatedReceipt = false
-            }
-        )
-    }
-
-    if (viewModel.showPesananDialog) {
-        LaunchedEffect(Unit) {
-            viewModel.startRealtimePesananPolling(context, activeNidOutlet)
-        }
-        PesananRealtimeDialog(
-            activeOrders = viewModel.activeRealtimePesanan,
-            completedOrders = viewModel.completedRealtimePesanan,
-            isLoading = viewModel.isRealtimePesananLoading,
-            onRefresh = {
-                viewModel.fetchRealtimePesananManual(context, activeNidOutlet)
-            },
-            onMarkDone = { orderId ->
-                viewModel.markPesananDone(orderId, context)
-            },
-            onDismiss = {
-                viewModel.stopRealtimePesananPolling()
-                viewModel.showPesananDialog = false
             }
         )
     }

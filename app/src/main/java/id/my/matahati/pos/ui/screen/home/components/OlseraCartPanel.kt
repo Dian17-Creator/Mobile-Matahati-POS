@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +65,10 @@ import id.my.matahati.pos.R
 import id.my.matahati.pos.model.CartItem
 import id.my.matahati.pos.model.CartMenuItem
 import id.my.matahati.pos.model.Customer
+import id.my.matahati.pos.model.LoyaltyCalculator
+import id.my.matahati.pos.model.LoyaltyRewardDto
+import id.my.matahati.pos.model.RedeemedReward
+import id.my.matahati.pos.model.expanded
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -73,6 +78,16 @@ import id.my.matahati.pos.ui.theme.OlseraLightBg
 
 val OlseraGreenPay = Color(0xFF4CAF50)
 val OlseraHeaderBlue = AppPrimaryColor
+
+// Bobot kolom tabel keranjang (dipakai judul tabel & baris item)
+private const val CART_COL_ITEM_WEIGHT = 0.50f
+private const val CART_COL_QTY_WEIGHT = 0.15f
+private const val CART_COL_TOTAL_WEIGHT = 0.35f
+
+// Lebar minimum satu tombol aksi cepat & jumlah slot per baris
+private val QUICK_ACTION_MIN_SLOT_WIDTH = 56.dp
+private const val QUICK_ACTION_MIN_SLOTS = 4
+private const val QUICK_ACTION_MAX_SLOTS = 7
 
 private data class QuickActionData(
     val menuItem: CartMenuItem,
@@ -113,11 +128,18 @@ fun OlseraCartPanel(
     isManualTaxExempt: Boolean = false,
     onManualTaxExemptChange: (Boolean) -> Unit = {},
     grandTotal: Double = 0.0,
-    isSubmitting: Boolean = false
+    isSubmitting: Boolean = false,
+    redeemedRewards: List<RedeemedReward> = emptyList(),
+    rewardDiscountAmount: Double = 0.0,
+    onTebusPointClick: () -> Unit = {},
+    onRemoveRedeemedReward: (Int) -> Unit = {},
+    onRedeemedRewardClick: (Int) -> Unit = {}
 ) {
     val subtotal = cartItems.sumOf { it.totalPrice }
-    val totalAmount = if (grandTotal > 0) grandTotal else (subtotal - discountAmount).coerceAtLeast(0.0)
-    val totalItemsCount = cartItems.sumOf { it.quantity }
+    val totalAmount = if (grandTotal > 0) grandTotal else (subtotal - discountAmount - rewardDiscountAmount).coerceAtLeast(0.0)
+    val redeemedProductRewards = redeemedRewards.withIndex().filter { it.value.reward.isProductReward }
+    val redeemedPoints = LoyaltyCalculator.pointsFor(redeemedRewards.expanded())
+    val totalItemsCount = cartItems.sumOf { it.quantity } + redeemedProductRewards.sumOf { it.value.units * it.value.reward.freeQuantity }
     var showMore by remember { mutableStateOf(false) }
 
     Surface(
@@ -227,40 +249,39 @@ fun OlseraCartPanel(
                 color = Color(0xFFDBDBDB),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Box(
+                // Bobot kolom sama dengan OlseraCartItemRow agar judul sejajar dengan isi
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-
-                    // ITEM - paling kiri
                     Text(
                         text = "Item",
-                        fontSize = 18.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.DarkGray,
                         textAlign = TextAlign.Start,
-                        modifier = Modifier.align(Alignment.CenterStart)
+                        maxLines = 1,
+                        modifier = Modifier.weight(CART_COL_ITEM_WEIGHT)
                     )
-
-                    // QTY - BENAR-BENAR DI TENGAH PANEL
                     Text(
                         text = "Qty",
-                        fontSize = 18.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.DarkGray,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.align(Alignment.Center)
+                        maxLines = 1,
+                        modifier = Modifier.weight(CART_COL_QTY_WEIGHT)
                     )
-
-                    // TOTAL - paling kanan
                     Text(
                         text = "Total",
-                        fontSize = 18.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.DarkGray,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.align(Alignment.CenterEnd)
+                        maxLines = 1,
+                        modifier = Modifier.weight(CART_COL_TOTAL_WEIGHT)
                     )
                 }
             }
@@ -291,7 +312,70 @@ fun OlseraCartPanel(
                     )
                 }
 
-                if (cartItems.isNotEmpty()) {
+                // Item hasil tebus poin: baris terpisah dari item yang dibayar, harga 0, diberi label Redeemed.
+                items(
+                    items = redeemedProductRewards,
+                    key = { "reward-${it.index}-${it.value.reward.nid}" }
+                ) { indexed ->
+                    OlseraRedeemedRewardRow(
+                        item = indexed.value,
+                        onClick = { onRedeemedRewardClick(indexed.index) },
+                        onRemove = { onRemoveRedeemedReward(indexed.index) }
+                    )
+                }
+
+                if (redeemedRewards.isNotEmpty()) {
+                    item {
+                        Surface(
+                            color = Color(0xFFE8F5E9),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Ditebus",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF2E7D32)
+                                    )
+                                    Text(
+                                        text = "-${formatRawCurrency(redeemedPoints)} pts",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF2E7D32)
+                                    )
+                                }
+                                if (rewardDiscountAmount > 0) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "Diskon Tebus Poin",
+                                            fontSize = 12.sp,
+                                            color = Color.Black
+                                        )
+                                        Text(
+                                            text = "-${formatRawCurrency(rewardDiscountAmount)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFD32F2F)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (cartItems.isNotEmpty() || redeemedRewards.isNotEmpty()) {
                     if (discountAmount > 0) {
                         item {
                             Surface(
@@ -433,7 +517,7 @@ fun OlseraCartPanel(
                         }
                     }
                     CartMenuItem.CETAK_PERIKSA -> onCheckPrintClick
-                    CartMenuItem.TEBUS_POINT -> { {} }
+                    CartMenuItem.TEBUS_POINT -> onTebusPointClick
                     CartMenuItem.SHARE_PESANAN -> { {} }
                     CartMenuItem.REFERRAL_PELANGGAN -> { {} }
                 }
@@ -445,63 +529,74 @@ fun OlseraCartPanel(
                     color = OlseraLightBg,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
-                        val hasSecondRow = activeActionItems.size > 7
-                        val row1Items = if (hasSecondRow) activeActionItems.take(6) else activeActionItems
-                        val row2Items = if (hasSecondRow) activeActionItems.drop(6) else emptyList()
+                        // Jumlah slot per baris menyesuaikan lebar panel (phone / tablet)
+                        val slotsPerRow = (maxWidth / QUICK_ACTION_MIN_SLOT_WIDTH).toInt()
+                            .coerceIn(QUICK_ACTION_MIN_SLOTS, QUICK_ACTION_MAX_SLOTS)
+                        val hasMoreRows = activeActionItems.size > slotsPerRow
+                        // Baris pertama menyisakan 1 slot untuk tombol "Lainnya"
+                        val row1Items = if (hasMoreRows) activeActionItems.take(slotsPerRow - 1) else activeActionItems
+                        val extraRows = if (hasMoreRows) activeActionItems.drop(slotsPerRow - 1).chunked(slotsPerRow) else emptyList()
 
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (hasSecondRow) {
-                                QuickActionButton(
-                                    icon = if (showMore) Icons.Default.ExpandLess else Icons.Default.GridView,
-                                    label = if (showMore) "Tutup" else "Lainnya",
-                                    onClick = { showMore = !showMore }
-                                )
-                            }
-
-                            row1Items.forEach { action ->
-                                QuickActionButton(
-                                    icon = action.menuItem.icon,
-                                    iconResId = action.menuItem.iconResId,
-                                    label = action.menuItem.title,
-                                    isDestructive = action.menuItem.isDestructive,
-                                    onClick = action.onClick
-                                )
-                            }
-
-                            val totalRow1Slots = (if (hasSecondRow) 1 else 0) + row1Items.size
-                            repeat((7 - totalRow1Slots).coerceAtLeast(0)) {
-                                Spacer(modifier = Modifier.width(50.dp))
-                            }
-                        }
-
-                        if (hasSecondRow && showMore) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.Top
                             ) {
-                                row2Items.forEach { action ->
+                                if (hasMoreRows) {
+                                    QuickActionButton(
+                                        icon = if (showMore) Icons.Default.ExpandLess else Icons.Default.GridView,
+                                        label = if (showMore) "Tutup" else "Lainnya",
+                                        onClick = { showMore = !showMore },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                row1Items.forEach { action ->
                                     QuickActionButton(
                                         icon = action.menuItem.icon,
                                         iconResId = action.menuItem.iconResId,
                                         label = action.menuItem.title,
                                         isDestructive = action.menuItem.isDestructive,
-                                        onClick = action.onClick
+                                        onClick = action.onClick,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
 
-                                repeat((7 - row2Items.size).coerceAtLeast(0)) {
-                                    Spacer(modifier = Modifier.width(50.dp))
+                                val usedSlots = (if (hasMoreRows) 1 else 0) + row1Items.size
+                                repeat((slotsPerRow - usedSlots).coerceAtLeast(0)) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+
+                            if (hasMoreRows && showMore) {
+                                extraRows.forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        rowItems.forEach { action ->
+                                            QuickActionButton(
+                                                icon = action.menuItem.icon,
+                                                iconResId = action.menuItem.iconResId,
+                                                label = action.menuItem.title,
+                                                isDestructive = action.menuItem.isDestructive,
+                                                onClick = action.onClick,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+
+                                        repeat((slotsPerRow - rowItems.size).coerceAtLeast(0)) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -566,7 +661,9 @@ private fun OlseraCartItemRow(
         // ITEM
         // =========================================================
         Column(
-            modifier = Modifier.weight(0.45f)
+            modifier = Modifier
+                .weight(CART_COL_ITEM_WEIGHT)
+                .padding(end = 4.dp)
         ) {
             Text(
                 text = cartItem.product.name,
@@ -604,40 +701,17 @@ private fun OlseraCartItemRow(
         }
 
         // =========================================================
-        // QTY AREA
-        // Harga + tombol quantity
+        // QTY
         // =========================================================
-        Row(
-            modifier = Modifier
-                .weight(0.30f)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            // Harga satuan
-            Text(
-                text = formatRawCurrency(cartItem.unitPrice),
-                fontSize = 11.sp,
-                color = Color.Gray,
-                textAlign = TextAlign.End
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Text(
-                text = "${cartItem.quantity}x",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.DarkGray,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .width(32.dp)
-            )
-
-
-
-        }
+        Text(
+            text = "${cartItem.quantity}x",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.DarkGray,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.weight(CART_COL_QTY_WEIGHT)
+        )
 
         // =========================================================
         // TOTAL
@@ -648,13 +722,99 @@ private fun OlseraCartItemRow(
             fontWeight = FontWeight.Bold,
             color = Color.Black,
             textAlign = TextAlign.End,
-            modifier = Modifier
-                .weight(0.25f)
-                .fillMaxWidth()
+            modifier = Modifier.weight(CART_COL_TOTAL_WEIGHT)
         )
     }
 
     // Garis pemisah antar item
+    HorizontalDivider(
+        color = Color.LightGray.copy(alpha = 0.4f),
+        thickness = 1.dp
+    )
+}
+
+@Composable
+private fun OlseraRedeemedRewardRow(
+    item: RedeemedReward,
+    onClick: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val reward = item.reward
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(CART_COL_ITEM_WEIGHT)
+                .padding(end = 4.dp)
+        ) {
+            Text(
+                text = reward.productName ?: reward.name,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.DarkGray,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "Redeemed (${formatRawCurrency(reward.pointRequired * item.units)} pts)",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2E7D32),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (item.note.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Catatan: ${item.note}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF757575),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Text(
+            text = "${item.units * reward.freeQuantity}x",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.DarkGray,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.weight(CART_COL_QTY_WEIGHT)
+        )
+
+        Row(
+            modifier = Modifier.weight(CART_COL_TOTAL_WEIGHT),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = formatRawCurrency(0.0),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black,
+                textAlign = TextAlign.End
+            )
+            IconButton(onClick = onRemove, modifier = Modifier.size(24.dp)) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Hapus tebusan",
+                    tint = Color(0xFFD32F2F),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+
     HorizontalDivider(
         color = Color.LightGray.copy(alpha = 0.4f),
         thickness = 1.dp
@@ -667,13 +827,14 @@ private fun QuickActionButton(
     iconResId: Int? = null,
     label: String,
     isDestructive: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
             .clickable { onClick() }
-            .width(50.dp)
+            .padding(horizontal = 2.dp)
     ) {
         Box(
             modifier = Modifier
@@ -700,7 +861,8 @@ private fun QuickActionButton(
         }
         Spacer(modifier = Modifier.height(3.dp))
         Text(
-            text = label,
+            // Kata pertama di baris atas, sisanya di baris bawah (mis. "Disc.\nPesanan")
+            text = label.trim().replaceFirst(" ", "\n"),
             fontSize = 9.sp,
             fontWeight = FontWeight.Medium,
             color = if (isDestructive) Color(0xFFD32F2F) else OlseraHeaderBlue,

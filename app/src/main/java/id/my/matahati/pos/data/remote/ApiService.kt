@@ -66,6 +66,12 @@ interface ApiService {
         @Query("nid_outlet") outletId: Int? = null
     ): Response<VoucherResponse>
 
+    @GET("api/pos/loyalty/rewards")
+    suspend fun getLoyaltyRewards(
+        @Query("nid_outlet") outletId: Int,
+        @Query("nid_customer") customerId: Int
+    ): Response<id.my.matahati.pos.model.LoyaltyRewardsResponse>
+
     @GET("api/payment-methods")
     suspend fun getPaymentMethods(
         @Query("nid_outlet") outletId: Int? = null
@@ -165,6 +171,21 @@ interface ApiService {
         @Path("id") id: String,
         @Query("ctransaction_category") category: String? = null
     ): Response<id.my.matahati.pos.model.TransactionResponse>
+
+    /** Daftar pesanan untuk layar dapur (aktif & riwayat hari ini). */
+    @GET("api/pos/kitchen-orders")
+    suspend fun getKitchenOrders(
+        @Query("nid_outlet") outletId: String,
+        @Query("date") date: String? = null
+    ): Response<BaseResponse<id.my.matahati.pos.model.KitchenOrdersData>>
+
+    /** Centang / batalkan centang satu item pesanan di layar dapur. */
+    @POST("api/pos/kitchen-orders/{id}/items/{detailId}/check")
+    suspend fun setKitchenItemServed(
+        @Path("id") transactionId: Long,
+        @Path("detailId") detailId: Long,
+        @Body request: id.my.matahati.pos.model.KitchenItemCheckRequest
+    ): Response<BaseResponse<id.my.matahati.pos.model.KitchenItemCheckData>>
 
     @POST("api/pos/transactions/{id}/void")
     suspend fun voidTransaction(

@@ -24,6 +24,8 @@ data class TransactionRequest(
     @SerializedName("ctransaction_category") val transactionCategory: String = "OFFLINE",
     @SerializedName("btax_exempt") val isTaxExempt: Boolean = false,
     @SerializedName("pass_key") val passKey: String? = null,
+    @SerializedName("loyalty_redemptions") val loyaltyRedemptions: List<LoyaltyRedemptionRequest>? = null,
+    @SerializedName("loyalty_client_ref") val loyaltyClientRef: String? = null,
     @SerializedName("details") val details: List<TransactionDetailRequest>
 )
 
