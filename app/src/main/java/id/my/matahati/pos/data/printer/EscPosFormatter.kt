@@ -121,7 +121,10 @@ class EscPosFormatter(private val cols: Int = 32) {
             wrappedName.forEach { line ->
                 out.addAll("$line\n".toByteArray().toList())
             }
-            
+            if (item.isReward) {
+                out.addAll("    ** REDEEMED\n".toByteArray().toList())
+            }
+
             val qtyLine = "    Rp. ${formatNum(item.price)}  x${item.quantity}"
             val subtotalLine = "Rp. ${formatNum(item.subtotal)}"
             
@@ -157,6 +160,12 @@ class EscPosFormatter(private val cols: Int = 32) {
             out.addAll(drawTwoColumns(voucherLabel, "-Rp. ${formatNum(trx.discount)}").toByteArray().toList())
         } else if (discountVal > 0) {
             out.addAll(drawTwoColumns("Diskon", "-Rp. ${formatNum(trx.discount)}").toByteArray().toList())
+        }
+
+        val redeemedPoints = trx.loyaltyRedemptions?.sumOf { it.pointUsed } ?: 0.0
+        if (redeemedPoints > 0) {
+            val pointsText = if (redeemedPoints % 1.0 == 0.0) redeemedPoints.toLong().toString() else redeemedPoints.toString()
+            out.addAll(drawTwoColumns("Poin Ditebus", "$pointsText pts").toByteArray().toList())
         }
 
         val categoryStr = trx.transactionCategory ?: taxSetting?.category ?: "OFFLINE"

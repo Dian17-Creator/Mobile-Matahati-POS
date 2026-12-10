@@ -25,6 +25,8 @@ data class TransactionModel(
     @SerializedName("dtransaction") val transactionDate: String = "",
     @SerializedName("dpayment_date") val paymentDate: String? = null,
     @SerializedName("nid_payment") val nidPayment: String? = null,
+    @SerializedName("nid_customer") val nidCustomer: Int? = null,
+    @SerializedName("loyalty_redemptions") val loyaltyRedemptions: List<LoyaltyRedemptionDto>? = null,
     @SerializedName("cname_customer") val customerName: String? = null,
     @SerializedName("cordertype") val orderType: String? = null,
     @SerializedName("ctable") val tableName: String? = null,
@@ -125,8 +127,13 @@ data class TransactionDetailModel(
     @SerializedName("nqty_refund") val qtyRefund: Int = 0,
     @SerializedName("nprice") val price: String = "0",
     @SerializedName("nsubtotal") val subtotal: String = "0",
-    @SerializedName("cnote") val note: String? = null
+    @SerializedName("cnote") val note: String? = null,
+    @SerializedName("bis_reward") val rewardFlag: Int? = 0
 ) {
+    /** Baris hasil tebus poin (produk gratis). */
+    val isReward: Boolean
+        get() = (rewardFlag ?: 0) == 1
+
     val qtyAvailable: Int
         get() = (quantity - qtyVoid - qtyRefund).coerceAtLeast(0)
 }

@@ -98,6 +98,78 @@ class HomeViewModel : ViewModel() {
     var selectedPrinterAddress by mutableStateOf<String?>(null)
         private set
 
+    // Tebus Poin (Loyalty) States
+    var loyaltyBalance by mutableStateOf<Double?>(null)
+        private set
+    var loyaltyRewards by mutableStateOf<List<id.my.matahati.pos.model.LoyaltyRewardDto>>(emptyList())
+        private set
+    var loyaltyHasPhone by mutableStateOf(true)
+        private set
+    var loyaltyRedemptionEnabled by mutableStateOf(true)
+        private set
+    var isLoadingLoyalty by mutableStateOf(false)
+        private set
+    var loyaltyError by mutableStateOf<String?>(null)
+        private set
+    /** Naik setiap kali checkout normal berhasil; layar memakainya untuk membersihkan tebusan di keranjang. */
+    var checkoutSuccessCount by mutableIntStateOf(0)
+        private set
+    private var loyaltyFetchJob: kotlinx.coroutines.Job? = null
+    private var pendingLoyaltyClientRef: String? = null
+
+    fun clearLoyaltyState() {
+        loyaltyFetchJob?.cancel()
+        loyaltyBalance = null
+        loyaltyRewards = emptyList()
+        loyaltyHasPhone = true
+        loyaltyError = null
+        isLoadingLoyalty = false
+        pendingLoyaltyClientRef = null
+    }
+
+    /** Dipanggil saat daftar tebusan di keranjang berubah, agar percobaan checkout berikutnya memakai referensi baru. */
+    fun resetLoyaltyClientRef() {
+        pendingLoyaltyClientRef = null
+    }
+
+    fun fetchLoyaltyRewards(nidOutlet: String?, customerId: String?) {
+        loyaltyFetchJob?.cancel()
+        val outletId = nidOutlet?.toIntOrNull()
+        val customerIdInt = customerId?.toIntOrNull()
+        if (outletId == null || customerIdInt == null) {
+            clearLoyaltyState()
+            return
+        }
+
+        loyaltyFetchJob = viewModelScope.launch {
+            isLoadingLoyalty = true
+            loyaltyError = null
+            try {
+                val response = RetrofitClient.apiService.getLoyaltyRewards(outletId, customerIdInt)
+                val data = response.body()?.data
+                if (response.isSuccessful && response.body()?.success == true && data != null) {
+                    loyaltyBalance = data.balance
+                    loyaltyRewards = data.rewards
+                    loyaltyHasPhone = data.customer?.hasPhone ?: true
+                    loyaltyRedemptionEnabled = data.redemptionEnabled
+                } else {
+                    loyaltyBalance = null
+                    loyaltyRewards = emptyList()
+                    loyaltyError = response.body()?.message ?: "Gagal memuat poin pelanggan."
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("HomeViewModel", "Gagal memuat reward loyalty: ${e.message}")
+                loyaltyBalance = null
+                loyaltyRewards = emptyList()
+                loyaltyError = "Koneksi gagal saat memuat poin pelanggan."
+            } finally {
+                isLoadingLoyalty = false
+            }
+        }
+    }
+
     // Held Orders States (Backend DRAFT Status)
     val heldOrders = mutableStateListOf<TransactionModel>()
     var showHeldOrdersDialog by mutableStateOf(false)
@@ -1559,6 +1631,7 @@ class HomeViewModel : ViewModel() {
         userName: String = "",
         outletName: String = "",
         isTaxExempt: Boolean = false,
+        redeemedRewards: List<id.my.matahati.pos.model.RedeemedReward> = emptyList(),
         onSuccess: (() -> Unit)? = null
     ) {
         executeTransaction(
@@ -1580,6 +1653,7 @@ class HomeViewModel : ViewModel() {
             userName = userName,
             outletName = outletName,
             isTaxExempt = isTaxExempt,
+            redeemedRewards = redeemedRewards,
             onSuccess = onSuccess
         )
     }
@@ -1669,6 +1743,7 @@ class HomeViewModel : ViewModel() {
         outletName: String = "",
         isTaxExempt: Boolean = false,
         passKey: String? = null,
+        redeemedRewards: List<id.my.matahati.pos.model.RedeemedReward> = emptyList(),
         onSuccess: (() -> Unit)? = null
     ) {
         if (isSubmitting) return
@@ -1704,7 +1779,18 @@ class HomeViewModel : ViewModel() {
         val defaultOrderType = "DINE_IN"
         val currentCategory = activeTransactionCategory.ifBlank { "OFFLINE" }
 
+        // Tebusan hanya dikirim untuk checkout (bukan draft/pembatalan); referensi tetap sama saat kasir mengulang
+        // percobaan yang sama agar backend tidak memotong poin dua kali.
+        val sendRedemptions = redeemedRewards.isNotEmpty() && status != "CANCELLED" && status != "DRAFT"
+        val loyaltyClientRef = if (sendRedemptions) {
+            pendingLoyaltyClientRef ?: java.util.UUID.randomUUID().toString().also { pendingLoyaltyClientRef = it }
+        } else {
+            null
+        }
+
         val request = TransactionRequest(
+            loyaltyRedemptions = if (sendRedemptions) id.my.matahati.pos.model.LoyaltyCalculator.toRequests(redeemedRewards) else null,
+            loyaltyClientRef = loyaltyClientRef,
             nid = currentDraftId?.toIntOrNull(),
             nidCustomer = selectedCustomer?.id?.toIntOrNull(),
             nidOutlet = parsedOutlet,
@@ -1763,6 +1849,11 @@ class HomeViewModel : ViewModel() {
                             lastTransaction = body.data.copy(transaction = finalTrx)
                             showSuccessDialog = true
                             fetchVouchers(parsedOutlet) // Refresh voucher quota after success
+                            if (sendRedemptions) {
+                                pendingLoyaltyClientRef = null
+                                checkoutSuccessCount++
+                            }
+                            fetchLoyaltyRewards(parsedOutlet.toString(), selectedCustomer?.id)
                         }
                     } else {
                         transactionError = body?.message ?: "Gagal memproses transaksi."
@@ -1775,6 +1866,10 @@ class HomeViewModel : ViewModel() {
                     }
                     if (response.code() == 422 || parsedError.contains("stok", ignoreCase = true)) {
                         fetchProducts(nidOutlet, selectedCustomer?.id)
+                    }
+                    if (sendRedemptions && response.code() == 422) {
+                        // Saldo atau reward bisa berubah di server; muat ulang agar pilihan kasir tetap valid.
+                        fetchLoyaltyRewards(parsedOutlet.toString(), selectedCustomer?.id)
                     }
                     transactionError = parsedError
                 }
@@ -1950,6 +2045,7 @@ class HomeViewModel : ViewModel() {
         context: android.content.Context? = null,
         userName: String = "",
         outletName: String = "",
+        orderRemark: String? = null,
         onAutoFinishCheckout: (() -> Unit)? = null,
         onUpdateActiveCart: (List<id.my.matahati.pos.model.CartItem>) -> Unit
     ) {
@@ -2030,7 +2126,12 @@ class HomeViewModel : ViewModel() {
             currentPrintType = if (type == "PERUBAHAN") "PERUBAHAN PESANAN" else "CETAK ULANG PESANAN"
             showKitchenPrintDialog = false
             if (context != null && !isShowPrintPreviewEnabled(context)) {
-                printKitchenTickets(context, snapshotTickets, lastTransaction?.transaction?.orderNote)
+                printKitchenTickets(
+                    context = context,
+                    tickets = snapshotTickets,
+                    orderNote = lastTransaction?.transaction?.orderNote,
+                    orderRemark = orderRemark
+                )
                 closeSimulatedReceipt(context, userName, outletName, onAutoFinishCheckout)
             } else {
                 showSimulatedReceipt = true
@@ -2277,123 +2378,6 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    // Real-Time Pesanan Dialog States & Logic
-    var showPesananDialog by mutableStateOf(false)
-    val activeRealtimePesanan = mutableStateListOf<TransactionModel>()
-    val completedRealtimePesanan = mutableStateListOf<TransactionModel>()
-    val completedPesananIds = mutableSetOf<String>()
-    var isRealtimePesananLoading by mutableStateOf(false)
-        private set
-    private var realtimePollJob: kotlinx.coroutines.Job? = null
-
-    fun loadCompletedPesananIds(context: android.content.Context) {
-        val prefs = context.getSharedPreferences("pesanan_prefs", android.content.Context.MODE_PRIVATE)
-        val set = prefs.getStringSet("completed_ids", emptySet()) ?: emptySet()
-        completedPesananIds.clear()
-        completedPesananIds.addAll(set)
-    }
-
-    fun saveCompletedPesananIds(context: android.content.Context) {
-        val prefs = context.getSharedPreferences("pesanan_prefs", android.content.Context.MODE_PRIVATE)
-        prefs.edit().putStringSet("completed_ids", completedPesananIds).apply()
-    }
-
-    fun markPesananDone(transactionId: String, context: android.content.Context) {
-        completedPesananIds.add(transactionId)
-        saveCompletedPesananIds(context)
-
-        val orderToMove = activeRealtimePesanan.find { it.id == transactionId }
-        if (orderToMove != null) {
-            activeRealtimePesanan.remove(orderToMove)
-            if (completedRealtimePesanan.none { it.id == transactionId }) {
-                completedRealtimePesanan.add(0, orderToMove)
-            }
-        }
-
-        // Call Backend API to update status to COMPLETED so all other devices receive the update
-        viewModelScope.launch {
-            try {
-                RetrofitClient.apiService.markTransactionFinished(transactionId)
-            } catch (e: Exception) {
-                Log.e("RealtimePesanan", "Gagal update status finished ke server: ${e.message}")
-            }
-        }
-    }
-
-    private var backgroundSyncJob: kotlinx.coroutines.Job? = null
-
-    fun startBackgroundPesananSync(context: android.content.Context, nidOutlet: String?) {
-        if (backgroundSyncJob?.isActive == true) return
-        loadCompletedPesananIds(context)
-        backgroundSyncJob = viewModelScope.launch {
-            while (true) {
-                fetchRealtimePesananInternal(nidOutlet)
-                kotlinx.coroutines.delay(10000)
-            }
-        }
-    }
-
-    fun startRealtimePesananPolling(context: android.content.Context, nidOutlet: String?) {
-        realtimePollJob?.cancel()
-        loadCompletedPesananIds(context)
-        realtimePollJob = viewModelScope.launch {
-            while (showPesananDialog) {
-                fetchRealtimePesananInternal(nidOutlet)
-                kotlinx.coroutines.delay(5000)
-            }
-        }
-    }
-
-    fun stopRealtimePesananPolling() {
-        realtimePollJob?.cancel()
-        realtimePollJob = null
-    }
-
-    fun fetchRealtimePesananManual(context: android.content.Context, nidOutlet: String?) {
-        loadCompletedPesananIds(context)
-        viewModelScope.launch {
-            isRealtimePesananLoading = true
-            fetchRealtimePesananInternal(nidOutlet)
-            isRealtimePesananLoading = false
-        }
-    }
-
-    private suspend fun fetchRealtimePesananInternal(nidOutlet: String?) {
-        try {
-            val todayStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-            val response = RetrofitClient.apiService.getTransactions(
-                startDate = todayStr,
-                endDate = todayStr,
-                outletId = nidOutlet
-            )
-            if (response.isSuccessful && response.body()?.success == true) {
-                val data = response.body()?.data ?: emptyList()
-                val paidOrders = data.filter {
-                    val st = it.status.uppercase()
-                    st == "PAID" || st == "SUCCESS" || st == "COMPLETED" || st == "SERVED" || st == "FINISHED"
-                }
-
-                val activeList = mutableListOf<TransactionModel>()
-                val completedList = mutableListOf<TransactionModel>()
-
-                paidOrders.forEach { order ->
-                    val st = order.status.uppercase()
-                    val isFinishedOnServer = st == "COMPLETED" || st == "SERVED" || st == "FINISHED"
-                    if (isFinishedOnServer || completedPesananIds.contains(order.id)) {
-                        completedList.add(order)
-                    } else {
-                        activeList.add(order)
-                    }
-                }
-
-                activeRealtimePesanan.clear()
-                activeRealtimePesanan.addAll(activeList)
-
-                completedRealtimePesanan.clear()
-                completedRealtimePesanan.addAll(completedList)
-            }
-        } catch (e: Exception) {
-            Log.e("RealtimePesanan", "Gagal fetch realtime pesanan: ${e.message}")
-        }
-    }
+    // Pesanan Real-Time (layar dapur): data & status centang per item dari api/pos/kitchen-orders
+    val pesananRealtime = PesananRealtimeState(viewModelScope)
 }

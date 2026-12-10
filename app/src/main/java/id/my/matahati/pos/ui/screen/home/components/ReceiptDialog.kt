@@ -172,6 +172,9 @@ fun ReceiptDialog(
                                 details.forEach { item ->
                                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                         Text(text = item.productName, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                        if (item.isReward) {
+                                            Text(text = "    ** REDEEMED", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text(
                                                 text = "    Rp ${formatStringNum(item.price)} x${item.quantity}",
@@ -217,6 +220,12 @@ fun ReceiptDialog(
                                         RowAmount("Voucher ($voucherCode)", "-Rp ${formatStringNum(trx.discount)}")
                                     } else if (discountVal > 0) {
                                         RowAmount("Diskon", "-Rp ${formatStringNum(trx.discount)}")
+                                    }
+
+                                    val redeemedPoints = trx.loyaltyRedemptions?.sumOf { it.pointUsed } ?: 0.0
+                                    if (redeemedPoints > 0) {
+                                        val pointsText = if (redeemedPoints % 1.0 == 0.0) redeemedPoints.toLong().toString() else redeemedPoints.toString()
+                                        RowAmount("Poin Ditebus", "$pointsText pts")
                                     }
 
                                     val categoryStr = trx.transactionCategory ?: taxSetting?.category ?: "OFFLINE"

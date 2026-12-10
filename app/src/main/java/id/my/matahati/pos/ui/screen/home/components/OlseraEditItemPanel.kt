@@ -88,10 +88,13 @@ fun OlseraEditItemPanel(
     onDismiss: () -> Unit,
     onConfirmUpdate: (newQty: Int, newNote: String) -> Unit,
     onRemoveItem: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Batas jumlah (mis. item tebusan: sisa poin). Bila tercapai, tombol tambah terkunci. */
+    maxQuantity: Int? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var quantity by remember(cartItem) { mutableIntStateOf(cartItem.quantity) }
+    val isAddLocked = maxQuantity != null && quantity >= maxQuantity
     var note by remember(cartItem) { mutableStateOf(cartItem.note) }
     var isTakeAway by remember(cartItem) { mutableStateOf(cartItem.note.contains("Take Away", ignoreCase = true)) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -426,6 +429,7 @@ fun OlseraEditItemPanel(
 
                             // Plus Button
                             IconButton(
+                                enabled = !isAddLocked,
                                 onClick = {
                                     val isTrackStock = cartItem.product.isTrackStock
                                     if (isTrackStock && quantity + 1 > cartItem.product.stock) {
@@ -443,7 +447,7 @@ fun OlseraEditItemPanel(
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = "Tambah",
-                                    tint = OlseraTextLight,
+                                    tint = if (isAddLocked) OlseraTextLight.copy(alpha = 0.3f) else OlseraTextLight,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -719,7 +723,10 @@ fun OlseraEditItemPanel(
             NumericQtyInputDialog(
                 initialQty = quantity,
                 productName = cartItem.product.name,
-                maxStock = if (cartItem.product.isTrackStock) cartItem.product.stock else null,
+                maxStock = listOfNotNull(
+                    if (cartItem.product.isTrackStock) cartItem.product.stock else null,
+                    maxQuantity
+                ).minOrNull(),
                 onDismiss = { showQtyKeypadDialog = false },
                 onConfirm = { newQty ->
                     quantity = newQty
