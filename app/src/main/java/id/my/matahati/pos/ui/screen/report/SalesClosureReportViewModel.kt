@@ -17,6 +17,7 @@ import id.my.matahati.pos.model.ShiftResponse
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
 import id.my.matahati.pos.model.getTotalCancellationAmount
+import id.my.matahati.pos.model.getShippingAmount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -37,6 +38,7 @@ data class DailySalesClosureData(
     val refundCash: Double = 0.0,
     val cancellationCash: Double = 0.0,
     val netSales: Double = 0.0,
+    val totalShipping: Double = 0.0,
     val netCashMovement: Double = 0.0,
     val expectedCash: Double = 0.0,
     val actualCash: Double = 0.0,
@@ -115,6 +117,7 @@ class SalesClosureReportViewModel : ViewModel() {
         
         // Total cancellation across all payment methods for Penjualan nett
         val totalCancellationSum = shifts.sumOf { it.getTotalCancellationAmount() }
+        val totalShippingSum = shifts.sumOf { it.getShippingAmount() }
         val netSalesSum = maxOf(0.0, totalSalesSum - totalCancellationSum)
         
         val totalCashIn = shifts.sumOf { it.cashIn }
@@ -171,6 +174,7 @@ class SalesClosureReportViewModel : ViewModel() {
             refundCash = cashRefundSum,
             cancellationCash = cashCancellationSum,
             netSales = netSalesSum,
+            totalShipping = totalShippingSum,
             netCashMovement = netCashMovementSum,
             expectedCash = totalExpectedCash,
             actualCash = totalActualCash,

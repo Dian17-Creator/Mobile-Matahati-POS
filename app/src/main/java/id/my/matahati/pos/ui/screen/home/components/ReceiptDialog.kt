@@ -240,6 +240,11 @@ fun ReceiptDialog(
                                         RowAmount(taxLabelText, "Rp ${formatStringNum(trx.tax)}")
                                     }
 
+                                    val shippingVal = trx.shippingCost?.toDoubleOrNull() ?: 0.0
+                                    if (shippingVal > 0) {
+                                        RowAmount("Ongkos Kirim", "Rp ${formatStringNum(trx.shippingCost ?: "0")}")
+                                    }
+
                                     Spacer(modifier = Modifier.height(4.dp))
                                     HorizontalDivider(color = Color.Black, thickness = 1.dp)
                                     Spacer(modifier = Modifier.height(4.dp))

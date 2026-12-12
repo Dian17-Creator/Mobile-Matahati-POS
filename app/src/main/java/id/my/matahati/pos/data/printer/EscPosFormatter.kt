@@ -5,6 +5,7 @@ import id.my.matahati.pos.model.TransactionData
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
 import id.my.matahati.pos.model.getTotalCancellationAmount
+import id.my.matahati.pos.model.getShippingAmount
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -179,6 +180,11 @@ class EscPosFormatter(private val cols: Int = 32) {
             val taxLabelText = if (taxPercent > 0) "$taxName ${taxPercent.toInt()}%" else taxName
             out.addAll(drawTwoColumns(taxLabelText, "Rp. ${formatNum(trx.tax)}").toByteArray().toList())
         }
+
+        val shippingVal = trx.shippingCost?.toDoubleOrNull() ?: 0.0
+        if (shippingVal > 0) {
+            out.addAll(drawTwoColumns("Ongkos Kirim", "Rp. ${formatNum(trx.shippingCost ?: "0")}").toByteArray().toList())
+        }
         
         // 9. Separator 3
         out.addAll(drawLine("-").toByteArray().toList())
@@ -286,6 +292,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         tableName: String? = null,
         discountAmount: Double = 0.0,
         taxAmount: Double = 0.0,
+        shippingCost: Double = 0.0,
         paxCount: Int = 1,
         taxSetting: id.my.matahati.pos.model.TaxSettingItem? = null,
         autoCut: Boolean = true
@@ -403,7 +410,11 @@ class EscPosFormatter(private val cols: Int = 32) {
             out.addAll(drawTwoColumns(taxLabelText, formatNum(taxAmount)).toByteArray().toList())
         }
 
-        val grandTotal = (subtotal - discountAmount + taxAmount).coerceAtLeast(0.0)
+        if (shippingCost > 0) {
+            out.addAll(drawTwoColumns("Ongkos Kirim", formatNum(shippingCost)).toByteArray().toList())
+        }
+
+        val grandTotal = (subtotal - discountAmount + taxAmount).coerceAtLeast(0.0) + shippingCost
         out.addAll(BOLD_ON.toList())
         out.addAll(drawTwoColumns("Grand Total", "Rp ${formatNum(grandTotal)}").toByteArray().toList())
         out.addAll(BOLD_OFF.toList())
@@ -438,6 +449,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         orderType: String? = null,
         paxCount: Int = 1,
         orderNote: String? = null,
+        remark: String? = null,
         printType: String? = null,
         autoCut: Boolean = true
     ): ByteArray {
@@ -492,6 +504,12 @@ class EscPosFormatter(private val cols: Int = 32) {
 
         out.addAll(BOLD_OFF.toList())
         out.addAll(drawLine("-").toByteArray().toList())
+        if (!remark.isNullOrBlank()) {
+            out.addAll(ALIGN_LEFT.toList())
+            out.addAll(BOLD_ON.toList())
+            out.addAll("No: ${remark.trim()}\n".toByteArray().toList())
+            out.addAll(BOLD_OFF.toList())
+        }
         out.addAll("\n".toByteArray().toList())
 
         // 5. Items List
@@ -895,6 +913,7 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll(drawLine("-").toByteArray().toList())
 
         // Penjualan & Subtotal
+        val totalShippingVal = shift.getShippingAmount()
         val netSalesVal = maxOf(0.0, totalSales - totalCancellationVal)
         out.addAll(BOLD_ON.toList())
         out.addAll(drawTwoColumns("Total Penjualan", formatNum(totalSales)).toByteArray().toList())
@@ -909,6 +928,9 @@ class EscPosFormatter(private val cols: Int = 32) {
             out.addAll(drawTwoColumns("  Subtotal", formatNum(totalSales)).toByteArray().toList())
         }
 
+        if (totalShippingVal > 0) {
+            out.addAll(drawTwoColumns("  Ongkos Kirim", formatNum(totalShippingVal)).toByteArray().toList())
+        }
         out.addAll(drawTwoColumns("  Penjualan nett", formatNum(netSalesVal)).toByteArray().toList())
         out.addAll("\n".toByteArray().toList())
 
@@ -1018,6 +1040,9 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll(drawTwoColumns("  Subtotal", formatNum(subtotalVal)).toByteArray().toList())
         if (data.discountAmount > 0) {
             out.addAll(drawTwoColumns("  Diskon Bill", "-${formatNum(data.discountAmount)}").toByteArray().toList())
+        }
+        if (data.totalShipping > 0) {
+            out.addAll(drawTwoColumns("  Ongkos Kirim", formatNum(data.totalShipping)).toByteArray().toList())
         }
         out.addAll(drawTwoColumns("  Penjualan nett", formatNum(data.netSales)).toByteArray().toList())
         out.addAll("\n".toByteArray().toList())

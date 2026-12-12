@@ -20,9 +20,12 @@ data class TransactionRequest(
     @SerializedName("npaid") val paidAmount: Double,
     @SerializedName("ccancel_note") val cancelNote: String? = null,
     @SerializedName("cnote") val orderNote: String? = null,
+    @SerializedName("cremark") val orderRemark: String? = null,
     @SerializedName("cstatus") val status: String? = null,
     @SerializedName("ctransaction_category") val transactionCategory: String = "OFFLINE",
     @SerializedName("btax_exempt") val isTaxExempt: Boolean = false,
+    @SerializedName("nshipping_cost") val shippingCost: Double? = null,
+    @SerializedName("ccourier") val courier: String? = null,
     @SerializedName("pass_key") val passKey: String? = null,
     @SerializedName("loyalty_redemptions") val loyaltyRedemptions: List<LoyaltyRedemptionRequest>? = null,
     @SerializedName("loyalty_client_ref") val loyaltyClientRef: String? = null,
@@ -33,6 +36,11 @@ data class TransactionDetailRequest(
     @SerializedName("nid_product") val productId: String,
     @SerializedName("nqty") val quantity: Int,
     @SerializedName("cnote") val note: String?
+)
+
+data class UpdateShippingRequest(
+    @SerializedName("nshipping_cost") val shippingCost: Double,
+    @SerializedName("ccourier") val courier: String? = null
 )
 
 data class VoidTransactionRequest(

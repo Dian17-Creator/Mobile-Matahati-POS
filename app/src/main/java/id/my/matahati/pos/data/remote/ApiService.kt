@@ -14,6 +14,7 @@ import id.my.matahati.pos.model.CloseShiftRequest
 import id.my.matahati.pos.model.DashboardResponse
 import id.my.matahati.pos.model.OpenShiftRequest
 import id.my.matahati.pos.model.ProductSalesSummaryResponse
+import id.my.matahati.pos.model.DailyRecapResponse
 import id.my.matahati.pos.model.ShiftResponse
 import retrofit2.Response
 import retrofit2.http.Body
@@ -54,6 +55,17 @@ interface ApiService {
 
     @POST("api/customers")
     suspend fun createCustomer(@Body request: id.my.matahati.pos.model.CreateCustomerRequest): Response<id.my.matahati.pos.model.SingleCustomerResponse>
+
+    @GET("api/customers/{id}")
+    suspend fun getCustomer(
+        @Path("id") id: String
+    ): Response<id.my.matahati.pos.model.SingleCustomerResponse>
+
+    @retrofit2.http.PUT("api/pos/transactions/{id}/shipping")
+    suspend fun updateTransactionShipping(
+        @Path("id") id: String,
+        @Body request: id.my.matahati.pos.model.UpdateShippingRequest
+    ): Response<id.my.matahati.pos.model.TransactionResponse>
 
     @retrofit2.http.PUT("api/customers/{id}")
     suspend fun updateCustomer(
@@ -114,7 +126,8 @@ interface ApiService {
         @Query("search") search: String? = null,
         @Query("nid_outlet") outletId: String? = null,
         @Query("nid_payment") paymentId: String? = null,
-        @Query("ctransaction_category") category: String? = null
+        @Query("ctransaction_category") category: String? = null,
+        @Query("status") status: String? = null
     ): Response<id.my.matahati.pos.model.TransactionHistoryResponse>
 
     @DELETE("api/pos/transactions/{id}")
@@ -230,6 +243,12 @@ interface ApiService {
         @Query("nid_outlet") outletId: Int? = null,
         @Query("ctransaction_category") category: String? = null
     ): Response<ProductSalesSummaryResponse>
+
+    @GET("api/pos/reports/daily-recap")
+    suspend fun getDailyRecap(
+        @Query("nid_outlet") outletId: Int,
+        @Query("date") date: String? = null
+    ): Response<DailyRecapResponse>
 
     @GET("api/pos/resto-tables")
     suspend fun getRestoTables(

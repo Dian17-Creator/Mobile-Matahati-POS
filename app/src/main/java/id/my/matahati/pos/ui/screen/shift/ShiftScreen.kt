@@ -52,6 +52,7 @@ import id.my.matahati.pos.model.ShiftResponse
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
 import id.my.matahati.pos.model.getTotalCancellationAmount
+import id.my.matahati.pos.model.getShippingAmount
 import id.my.matahati.pos.ui.screen.home.components.OlseraDateFilterDialog
 import id.my.matahati.pos.ui.screen.shift.components.ShiftCloseSalesReceiptDialog
 import id.my.matahati.pos.ui.theme.AppPrimaryColor
@@ -574,7 +575,12 @@ fun ShiftScreen(
                                                 )
                                             }
 
+                                            val totalShippingVal = shiftToShow.getShippingAmount()
                                             val netSalesVal = maxOf(0.0, totalSalesVal - totalCanceledVal)
+                                            if (totalShippingVal > 0) {
+                                                ShiftInfoRow(label = "Ongkos Kirim", value = formatNumberDisplay(totalShippingVal), isItalic = true, startPadding = 32.dp, verticalPadding = 16.dp)
+                                                HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+                                            }
                                             ShiftInfoRow(label = "Penjualan nett", value = formatNumberDisplay(netSalesVal), isItalic = true, startPadding = 32.dp, verticalPadding = 16.dp)
                                             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
@@ -807,6 +813,7 @@ private fun MobileActiveShiftContent(
     val formattedOpenedAt = formatShiftDate(shift.openedAt)
     val formattedClosedAt = if (!shift.closedAt.isNullOrBlank()) formatShiftDate(shift.closedAt) else "-"
     val isOpen = shift.status.uppercase() == "OPEN"
+    val totalShippingVal = shift.getShippingAmount()
     val netSalesVal = maxOf(0.0, totalSalesVal - totalCanceledVal)
 
     val hasMovements = cashInVal > 0 || cashOutVal > 0
@@ -889,6 +896,10 @@ private fun MobileActiveShiftContent(
                 )
             }
 
+            if (totalShippingVal > 0) {
+                ShiftInfoRow(label = "Ongkos Kirim", value = formatNumberDisplay(totalShippingVal), isItalic = true, startPadding = 16.dp, verticalPadding = 14.dp)
+                HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+            }
             ShiftInfoRow(label = "Penjualan nett", value = formatNumberDisplay(netSalesVal), isItalic = true, startPadding = 16.dp, verticalPadding = 14.dp)
             HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
@@ -1090,6 +1101,7 @@ private fun MobileShiftHistoryContent(
                 val expectedCashVal = shiftToShow.getExpectedCashAmount()
                 val cashierName = shiftToShow.user?.name ?: userName ?: "-"
                 val formattedOpenedAt = formatShiftDate(shiftToShow.openedAt)
+                val totalShippingVal = shiftToShow.getShippingAmount()
                 val netSalesVal = maxOf(0.0, totalSalesVal - totalCanceledVal)
 
                 Column(
@@ -1166,6 +1178,10 @@ private fun MobileShiftHistoryContent(
                         )
                     }
 
+                    if (totalShippingVal > 0) {
+                        ShiftInfoRow(label = "Ongkos Kirim", value = formatNumberDisplay(totalShippingVal), isItalic = true, startPadding = 16.dp, verticalPadding = 14.dp)
+                        HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
+                    }
                     ShiftInfoRow(label = "Penjualan nett", value = formatNumberDisplay(netSalesVal), isItalic = true, startPadding = 16.dp, verticalPadding = 14.dp)
                     HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
 
@@ -1328,6 +1344,7 @@ private fun ActiveShiftContent(
     val formattedOpenedAt = formatShiftDate(shift.openedAt)
     val formattedClosedAt = if (!shift.closedAt.isNullOrBlank()) formatShiftDate(shift.closedAt) else "-"
     val isOpen = shift.status.uppercase() == "OPEN"
+    val totalShippingVal = shift.getShippingAmount()
     val netSalesVal = maxOf(0.0, totalSalesVal - totalCanceledVal)
 
     Row(modifier = Modifier.fillMaxSize()) {
@@ -1437,6 +1454,11 @@ private fun ActiveShiftContent(
                         startPadding = 48.dp,
                         verticalPadding = 12.dp
                     )
+                }
+
+                if (totalShippingVal > 0) {
+                    ShiftInfoRow(label = "Ongkos Kirim", value = formatNumberDisplay(totalShippingVal), isItalic = true, startPadding = 32.dp, verticalPadding = 16.dp)
+                    HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 0.8.dp)
                 }
 
                 ShiftInfoRow(

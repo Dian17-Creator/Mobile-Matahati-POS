@@ -30,6 +30,7 @@ fun CheckPrintPreviewDialog(
     tableName: String? = null,
     discountAmount: Double = 0.0,
     taxAmount: Double = 0.0,
+    shippingCost: Double = 0.0,
     paxCount: Int = 1,
     isPrinting: Boolean = false,
     taxSetting: id.my.matahati.pos.model.TaxSettingItem? = null,
@@ -46,7 +47,7 @@ fun CheckPrintPreviewDialog(
 
     val now = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id-ID")).format(Date())
     val subtotal = cartItems.sumOf { it.totalPrice }
-    val grandTotal = (subtotal - discountAmount + taxAmount).coerceAtLeast(0.0)
+    val grandTotal = (subtotal - discountAmount + taxAmount).coerceAtLeast(0.0) + shippingCost
     val totalQty = cartItems.sumOf { it.quantity }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -324,6 +325,16 @@ fun CheckPrintPreviewDialog(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 12.sp
                                 )
+                            }
+                        }
+
+                        if (shippingCost > 0) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(text = "Ongkos Kirim", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                Text(text = formatNum(shippingCost), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                             }
                         }
 

@@ -39,13 +39,36 @@ data class TaxCalculationResult(
     val dpp: Double,
     val taxName: String,
     val isTaxIncluded: Boolean,
-    val isTaxExempt: Boolean
+    val isTaxExempt: Boolean,
+    val shippingCost: Double = 0.0
 )
 
 object TaxCalculator {
+    /**
+     * Total = (subtotal - diskon + pajak) + ongkos kirim.
+     * Ongkos kirim tidak ikut dasar pajak dan tidak didiskon.
+     */
     fun calculateTax(
         transactionCategory: String, // "ONLINE" or "OFFLINE"
         orderType: String, // e.g. "TAKE_AWAY", "DINE_IN"
+        subtotal: Double,
+        discount: Double,
+        offlineSetting: TaxSettingItem?,
+        onlineSetting: TaxSettingItem?,
+        isManualTaxExempt: Boolean,
+        shippingCost: Double = 0.0
+    ): TaxCalculationResult {
+        val shipping = max(0.0, shippingCost)
+        val base = calculateTaxOnly(
+            transactionCategory, orderType, subtotal, discount,
+            offlineSetting, onlineSetting, isManualTaxExempt
+        )
+        return base.copy(grandTotal = base.grandTotal + shipping, shippingCost = shipping)
+    }
+
+    private fun calculateTaxOnly(
+        transactionCategory: String,
+        orderType: String,
         subtotal: Double,
         discount: Double,
         offlineSetting: TaxSettingItem?,

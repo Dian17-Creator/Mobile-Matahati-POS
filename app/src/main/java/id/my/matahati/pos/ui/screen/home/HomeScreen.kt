@@ -166,6 +166,7 @@ fun HomeScreen(
         orderNote = ""
         orderRemark = ""
         viewModel.currentDraftId = null
+        viewModel.resetShipping()
         viewModel.showPaymentScreen = false
 
         val newOutletIdStr = targetOutlet.id.toString()
@@ -248,6 +249,7 @@ fun HomeScreen(
         orderNote = ""
         orderRemark = ""
         viewModel.currentDraftId = null
+        viewModel.resetShipping()
         viewModel.showPaymentScreen = false
     }
 
@@ -287,6 +289,11 @@ fun HomeScreen(
 
     LaunchedEffect(selectedCustomer?.id, activeNidOutlet) {
         viewModel.fetchProducts(activeNidOutlet, selectedCustomer?.id)
+    }
+
+    // Selalu segarkan daftar gantungan saat dialog dibuka agar tidak tergantung fetch lama.
+    LaunchedEffect(viewModel.showHeldOrdersDialog) {
+        if (viewModel.showHeldOrdersDialog) viewModel.fetchHeldOrders(activeNidOutlet)
     }
 
     LaunchedEffect(allProducts.toList(), selectedCustomer?.id, orderType) {
@@ -642,13 +649,35 @@ fun HomeScreen(
                 discount = discountAmount,
                 offlineSetting = viewModel.offlineTaxSetting,
                 onlineSetting = viewModel.onlineTaxSetting,
-                isManualTaxExempt = viewModel.isManualTaxExempt
+                isManualTaxExempt = viewModel.isManualTaxExempt,
+                shippingCost = viewModel.shippingCost
             )
         }
     }
 
     val cartGrandTotal by remember {
         derivedStateOf { taxCalculationResult.grandTotal }
+    }
+
+    // ===== Ongkos Kirim =====
+    var showShippingPanel by remember { mutableStateOf(false) }
+    // Hanya keranjang yang belum PAID/COMPLETED yang ada di layar ini (draft atau baru),
+    // sehingga ongkir selalu masih boleh diubah di sini.
+    val openShipping: () -> Unit = {
+        val customerId = selectedCustomer?.id
+        if (customerId == null) {
+            android.widget.Toast.makeText(context, "Pilih pelanggan terlebih dahulu", android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            viewModel.clearShippingError()
+            viewModel.loadCustomerForShipping(customerId)
+            showShippingPanel = true
+        }
+    }
+    // Ongkir hanya berlaku bila ada pelanggan: reset saat pelanggan dilepas.
+    var previousCustomerId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectedCustomer?.id) {
+        if (previousCustomerId != null && selectedCustomer == null) viewModel.resetShipping()
+        previousCustomerId = selectedCustomer?.id
     }
 
     // Tombol back Android di halaman Pesanan Real-Time kembali ke kasir, bukan keluar aplikasi
@@ -679,6 +708,7 @@ fun HomeScreen(
             orderNote = ""
             orderRemark = ""
             viewModel.currentDraftId = null
+            viewModel.resetShipping()
             viewModel.showPaymentScreen = false
 
             val newOutletIdStr = targetOutlet.id.toString()
@@ -803,10 +833,10 @@ fun HomeScreen(
                 AnimatedContent(
                     targetState = currentScreen,
                     transitionSpec = {
-                        if (targetState == "transaksi_detail" || targetState == "ringkasan_penjualan_produk" || targetState == "pesanan_realtime") {
+                        if (targetState == "transaksi_detail" || targetState == "ringkasan_penjualan_produk" || targetState == "rekap_penjualan" || targetState == "pesanan_realtime") {
                             slideInHorizontally(initialOffsetX = { it }) + fadeIn() togetherWith
                             slideOutHorizontally(targetOffsetX = { -it / 2 }) + fadeOut()
-                        } else if (initialState == "transaksi_detail" || initialState == "ringkasan_penjualan_produk" || initialState == "pesanan_realtime") {
+                        } else if (initialState == "transaksi_detail" || initialState == "ringkasan_penjualan_produk" || initialState == "rekap_penjualan" || initialState == "pesanan_realtime") {
                             slideInHorizontally(initialOffsetX = { -it / 2 }) + fadeIn() togetherWith
                             slideOutHorizontally(targetOffsetX = { it }) + fadeOut()
                         } else {
@@ -1028,6 +1058,9 @@ fun HomeScreen(
                                     onNavigateToProductSalesSummary = {
                                         currentScreen = "ringkasan_penjualan_produk"
                                     },
+                                    onNavigateToDailyRecap = {
+                                        currentScreen = "rekap_penjualan"
+                                    },
                                     onNavigateToPenutupanPenjualan = {
                                         currentScreen = "penutupan_penjualan"
                                     },
@@ -1039,6 +1072,16 @@ fun HomeScreen(
                                     nidOutlet = activeNidOutlet,
                                     savedOutletName = activeOutletName,
                                     userName = userName,
+                                    onBack = {
+                                        currentScreen = "laporan"
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            "rekap_penjualan" -> {
+                                id.my.matahati.pos.ui.screen.report.DailyRecapScreen(
+                                    nidOutlet = activeNidOutlet,
+                                    savedOutletName = activeOutletName,
                                     onBack = {
                                         currentScreen = "laporan"
                                     },
@@ -1135,6 +1178,7 @@ fun HomeScreen(
                                                             selectedPaymentDual = viewModel.paymentMethods.find { it.id == viewModel.savedDraftPaymentDualId },
                                                             dpAmount = viewModel.savedDraftDpAmount,
                                                             orderNote = orderNote,
+                                                            orderRemark = orderRemark,
                                                             isTaxExempt = taxCalculationResult.isTaxExempt,
                                                             onSuccess = {
                                                                 cartItems.clear()
@@ -1147,6 +1191,7 @@ fun HomeScreen(
                                                                 orderNote = ""
                                                                 orderRemark = ""
                                                                 viewModel.currentDraftId = null
+                                                                viewModel.resetShipping()
                                                                 viewModel.savedDraftDpAmount = null
                                                                 viewModel.savedDraftPaymentDualId = null
                                                                 viewModel.savedDraftPaymentId = null
@@ -1208,6 +1253,9 @@ fun HomeScreen(
                                                 isManualTaxExempt = viewModel.isManualTaxExempt,
                                                 onManualTaxExemptChange = { viewModel.isManualTaxExempt = it },
                                                 grandTotal = cartGrandTotal,
+                                                shippingCost = viewModel.shippingCost,
+                                                onShippingClick = openShipping,
+                                                onRemoveShippingClick = { viewModel.applyShipping(0.0, "") {} },
                                                 redeemedRewards = redeemedRewards.toList(),
                                                 rewardDiscountAmount = rewardDiscountAmount,
                                                 onTebusPointClick = { showTebusPointDialog = true },
@@ -1438,10 +1486,10 @@ fun HomeScreen(
                                                                     shape = RoundedCornerShape(16.dp),
                                                                     color = Color.White.copy(alpha = 0.2f),
                                                                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
-                                                                    modifier = Modifier.clickable { showOrderNoteDialog = true }
+                                                                    modifier = Modifier.clickable { showOrderRemarkDialog = true }
                                                                 ) {
                                                                     Text(
-                                                                        text = if (orderNote.isNotBlank()) "Remark ($orderNote)" else "Remark",
+                                                                        text = if (orderRemark.isNotBlank()) "Remark ($orderRemark)" else "Remark",
                                                                         color = Color.White,
                                                                         fontSize = 12.sp,
                                                                         fontWeight = FontWeight.SemiBold,
@@ -1858,9 +1906,9 @@ fun HomeScreen(
                                                             onClick = { currentScreen = "pesanan_realtime" }
                                                         )
                                                         HeaderTabItem(
-                                                            label = if (orderNote.isNotBlank()) "Remark ($orderNote)" else "Remark",
-                                                            isSelected = orderNote.isNotBlank(),
-                                                            onClick = { showOrderNoteDialog = true }
+                                                            label = if (orderRemark.isNotBlank()) "Remark ($orderRemark)" else "Remark",
+                                                            isSelected = orderRemark.isNotBlank(),
+                                                            onClick = { showOrderRemarkDialog = true }
                                                         )
                                                     }
                                                 }
@@ -1898,6 +1946,7 @@ fun HomeScreen(
                                                                 selectedPaymentDual = viewModel.paymentMethods.find { it.id == viewModel.savedDraftPaymentDualId },
                                                                 dpAmount = viewModel.savedDraftDpAmount,
                                                                 orderNote = orderNote,
+                                                                orderRemark = orderRemark,
                                                                 isTaxExempt = taxCalculationResult.isTaxExempt,
                                                                 onSuccess = {
                                                                     cartItems.clear()
@@ -1910,6 +1959,7 @@ fun HomeScreen(
                                                                     orderNote = ""
                                                                     orderRemark = ""
                                                                     viewModel.currentDraftId = null
+                                                                    viewModel.resetShipping()
                                                                     viewModel.savedDraftDpAmount = null
                                                                     viewModel.savedDraftPaymentDualId = null
                                                                     viewModel.savedDraftPaymentId = null
@@ -1974,6 +2024,9 @@ fun HomeScreen(
                                                     isManualTaxExempt = viewModel.isManualTaxExempt,
                                                     onManualTaxExemptChange = { viewModel.isManualTaxExempt = it },
                                                     grandTotal = cartGrandTotal,
+                                                    shippingCost = viewModel.shippingCost,
+                                                    onShippingClick = openShipping,
+                                                    onRemoveShippingClick = { viewModel.applyShipping(0.0, "") {} },
                                                     redeemedRewards = redeemedRewards.toList(),
                                                     rewardDiscountAmount = rewardDiscountAmount,
                                                     onTebusPointClick = { showTebusPointDialog = true },
@@ -2297,6 +2350,51 @@ fun HomeScreen(
     // =============================================================
     // DISCOUNT / VOUCHER DIALOG
     // =============================================================
+    if (showShippingPanel) {
+        ShippingInfoPanel(
+            customer = viewModel.shippingCustomerDto,
+            initialCourier = viewModel.shippingCourier,
+            initialAmount = viewModel.shippingCost,
+            isLoading = viewModel.isShippingLoading,
+            errorMessage = viewModel.shippingError,
+            onRetryLoad = { selectedCustomer?.id?.let { viewModel.loadCustomerForShipping(it) } },
+            onClose = {
+                showShippingPanel = false
+                viewModel.clearShippingError()
+            },
+            onSetShipping = { form, customerChanged ->
+                // Simpan ongkir (dan kurir) ke keranjang; form baru ditutup jika berhasil.
+                val applyCost = {
+                    viewModel.applyShipping(form.shippingCost, form.courier) {
+                        showShippingPanel = false
+                    }
+                }
+                val customerId = selectedCustomer?.id
+                if (customerId != null && customerChanged) {
+                    // Simpan data pelanggan dulu; jika gagal, form tetap terbuka.
+                    viewModel.saveCustomerShipping(
+                        customerId = customerId,
+                        name = form.name,
+                        phone = form.phone,
+                        address = form.address,
+                        postalCode = form.postalCode,
+                        country = form.country,
+                        province = form.province,
+                        city = form.city,
+                        district = form.district,
+                        nidOutlet = activeNidOutlet,
+                        onSuccess = { updated ->
+                            selectedCustomer = updated
+                            applyCost()
+                        }
+                    )
+                } else {
+                    applyCost()
+                }
+            }
+        )
+    }
+
     if (showDiscountDialog) {
         OlseraDiscountDialog(
             vouchers = viewModel.vouchers,
@@ -2485,6 +2583,7 @@ fun HomeScreen(
                     nidVoucher = selectedVoucher?.id?.toIntOrNull(),
                     nidOutlet = activeNidOutlet,
                     orderNote = orderNote,
+                    orderRemark = orderRemark,
                     userName = userName,
                     outletName = outletName ?: "",
                     isTaxExempt = taxCalculationResult.isTaxExempt,
@@ -2527,6 +2626,7 @@ fun HomeScreen(
                             orderNote = ""
                             orderRemark = ""
                             viewModel.currentDraftId = null
+                            viewModel.resetShipping()
                         }
                     )
                 }
@@ -2563,6 +2663,7 @@ fun HomeScreen(
                 orderNote = ""
                 orderRemark = ""
                 viewModel.currentDraftId = null
+                viewModel.resetShipping()
             },
             containerColor = Color.White,
             modifier = Modifier.width(480.dp).wrapContentHeight(),
@@ -2582,6 +2683,7 @@ fun HomeScreen(
                         orderNote = ""
                         orderRemark = ""
                         viewModel.currentDraftId = null
+                        viewModel.resetShipping()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AppPrimaryColor),
                     shape = RoundedCornerShape(8.dp),
@@ -2706,6 +2808,7 @@ fun HomeScreen(
                 viewModel.selectedTable = heldOrder.tableName ?: ""
                 orderType = heldOrder.orderType ?: ""
                 orderNote = heldOrder.orderNote ?: ""
+                orderRemark = heldOrder.orderRemark ?: ""
                 // Cocokkan lewat ID pelanggan (nama bisa kembar); nama hanya cadangan untuk draft lama tanpa ID.
                 selectedCustomer = heldOrder.nidCustomer
                     ?.let { customerId -> viewModel.customers.find { it.id == customerId.toString() } }
@@ -2718,6 +2821,8 @@ fun HomeScreen(
                 }
                 selectedVoucher = null
                 viewModel.currentDraftId = heldOrder.id
+                viewModel.shippingCost = heldOrder.shippingCost?.toDoubleOrNull() ?: 0.0
+                viewModel.shippingCourier = heldOrder.courier ?: ""
                 viewModel.savedDraftDpAmount = heldOrder.dpAmount.takeIf { it > 0 }
                 viewModel.savedDraftPaymentDualId = heldOrder.nidPaymentDual
                 viewModel.savedDraftPaymentId = heldOrder.nidPayment
@@ -2798,6 +2903,7 @@ fun HomeScreen(
             tableName = viewModel.selectedTable.ifBlank { null },
             discountAmount = discountAmount,
             taxAmount = taxCalculationResult.taxAmount,
+            shippingCost = viewModel.shippingCost,
             paxCount = 1,
             isPrinting = viewModel.isPrinting,
             taxSetting = viewModel.activeTaxSetting,
