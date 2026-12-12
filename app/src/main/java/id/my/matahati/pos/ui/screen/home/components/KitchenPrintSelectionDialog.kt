@@ -33,7 +33,7 @@ fun KitchenPrintSelectionDialog(
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = Color.White,
-            modifier = Modifier.width(420.dp).padding(16.dp)
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(16.dp)
         ) {
             val scrollState = rememberScrollState()
             Column(

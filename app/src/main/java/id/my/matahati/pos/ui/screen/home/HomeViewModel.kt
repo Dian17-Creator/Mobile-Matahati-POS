@@ -2134,16 +2134,29 @@ class HomeViewModel : ViewModel() {
         outletName: String = "",
         onAutoFinishCheckout: (() -> Unit)? = null
     ) {
-        if (items.isEmpty()) return
-        
+        if (items.isEmpty()) {
+            android.widget.Toast.makeText(context, "Keranjang belanja kosong", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+
         loadSavedPrinters(context)
 
-        val hasKitchenOrBarPrinter = savedPrinters.any { 
-            it.role == id.my.matahati.pos.model.PrinterRole.KITCHEN || it.role == id.my.matahati.pos.model.PrinterRole.BAR 
+        val hasKitchenOrBarPrinter = savedPrinters.any {
+            it.role == id.my.matahati.pos.model.PrinterRole.KITCHEN || it.role == id.my.matahati.pos.model.PrinterRole.BAR
         }
 
         if (!hasKitchenOrBarPrinter && !isHistory) {
-            handlePendingReceipt(context, userName, outletName, onAutoFinishCheckout)
+            if (pendingShowReceipt) {
+                // Alur pasca-checkout: lanjutkan ke struk tanpa cetak dapur
+                handlePendingReceipt(context, userName, outletName, onAutoFinishCheckout)
+            } else {
+                // Dipicu manual dari keranjang: beri tahu kasir kenapa dialog tidak muncul
+                android.widget.Toast.makeText(
+                    context,
+                    "Printer Dapur/Bar belum dikonfigurasi di Pengaturan Printer.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
             return
         }
 
