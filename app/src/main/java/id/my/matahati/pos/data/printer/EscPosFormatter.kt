@@ -263,7 +263,12 @@ class EscPosFormatter(private val cols: Int = 32) {
             }
         }
         out.addAll("Dilayani oleh : $finalCashierName\n".toByteArray().toList())
-        
+        val earnedPoints = trx.loyaltyPointsTotal ?: 0.0
+        if (earnedPoints > 0) {
+            val earnedText = if (earnedPoints % 1.0 == 0.0) earnedPoints.toLong().toString() else earnedPoints.toString().replace('.', ',')
+            out.addAll("Point Didapat : +$earnedText point\n".toByteArray().toList())
+        }
+
         // 11. Footer Note (Center Aligned)
         val noteStr = taxSetting?.receiptNote?.trim()
         if (!noteStr.isNullOrBlank()) {

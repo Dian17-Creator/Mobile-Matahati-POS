@@ -27,6 +27,7 @@ data class TransactionModel(
     @SerializedName("nid_payment") val nidPayment: String? = null,
     @SerializedName("nid_customer") val nidCustomer: Int? = null,
     @SerializedName("loyalty_redemptions") val loyaltyRedemptions: List<LoyaltyRedemptionDto>? = null,
+    @SerializedName("loyalty_points_total") val loyaltyPointsTotal: Double? = null,
     @SerializedName("cname_customer") val customerName: String? = null,
     @SerializedName("cordertype") val orderType: String? = null,
     @SerializedName("ctable") val tableName: String? = null,
