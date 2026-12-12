@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.PauseCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -111,6 +112,7 @@ fun TransactionItemCard(
     val statusUpper = transaction.status.uppercase()
     val hasReversals = !transaction.reversals.isNullOrEmpty()
     val isReversalChild = !transaction.nidParentTransaction.isNullOrBlank()
+    val isDraft = statusUpper == "DRAFT"
     val isSelfCancelled = statusUpper in listOf("CANCELLED", "CANCEL", "VOID", "VOIDED", "REFUND", "REFUNDED")
 
     val transactionDateStr = transaction.transactionDate
@@ -131,9 +133,9 @@ fun TransactionItemCard(
     val amountNum = transaction.grandTotal.toDoubleOrNull() ?: 0.0
     val amountStr = formatter.format(amountNum)
 
-    val payment1Name = transaction.payment?.cname?.uppercase() ?: "CASH"
+    val payment1Name = if (isDraft) "BELUM DIBAYAR" else (transaction.payment?.cname?.uppercase() ?: "CASH")
     val payment2Name = transaction.paymentDual?.cname?.uppercase()
-    val isDual = !payment2Name.isNullOrBlank()
+    val isDual = !isDraft && !payment2Name.isNullOrBlank()
 
     val paymentName = if (isDual) {
         "$payment1Name & $payment2Name (Split Payment)"
@@ -166,7 +168,14 @@ fun TransactionItemCard(
                 modifier = Modifier.size(30.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    if (showRedIcon) {
+                    if (isDraft) {
+                        Icon(
+                            imageVector = Icons.Default.PauseCircleOutline,
+                            contentDescription = null,
+                            tint = Color(0xFFE65100),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    } else if (showRedIcon) {
                         Icon(
                             imageVector = Icons.Default.Block,
                             contentDescription = null,
@@ -245,6 +254,22 @@ fun TransactionItemCard(
                     )
                 }
 
+                if (isDraft) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        color = Color(0xFFFFF3E0),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = "DRAFT / DIGANTUNG",
+                            fontSize = 10.sp,
+                            color = Color(0xFFE65100),
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
                 val isPendingDp = statusUpper == "PENDING" && transaction.remainingAmount > 0
                 if (isPendingDp) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -274,7 +299,7 @@ fun TransactionItemCard(
                     text = displayAmountText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (showRedIcon) Color.Red else AppPrimaryColor
+                    color = if (showRedIcon) Color.Red else if (isDraft) Color(0xFFE65100) else AppPrimaryColor
                 )
             }
         }

@@ -337,6 +337,10 @@ fun SalesClosureReportScreen(
                                         HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 0.8.dp)
                                     }
 
+                                    if (dailyData.totalShipping > 0) {
+                                        ReportShiftRow("  • Ongkos Kirim", formatNumberDisplay(dailyData.totalShipping), isItalic = true, startPadding = 32.dp, verticalPadding = 14.dp)
+                                        HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 0.8.dp)
+                                    }
                                     ReportShiftRow("  • Penjualan nett", formatNumberDisplay(dailyData.netSales), isItalic = true, startPadding = 32.dp, verticalPadding = 14.dp)
                                     HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 0.8.dp)
 
@@ -602,6 +606,10 @@ private fun MobileSalesClosureReportContent(
                         HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 0.8.dp)
                     }
 
+                    if (dailyData.totalShipping > 0) {
+                        ReportShiftRow("  • Ongkos Kirim", formatNumberDisplay(dailyData.totalShipping), isItalic = true, startPadding = 16.dp, verticalPadding = 10.dp)
+                        HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 0.8.dp)
+                    }
                     ReportShiftRow("  • Penjualan nett", formatNumberDisplay(dailyData.netSales), isItalic = true, startPadding = 16.dp, verticalPadding = 10.dp)
                     HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 0.8.dp)
 

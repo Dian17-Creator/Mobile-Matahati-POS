@@ -56,6 +56,7 @@ fun TransactionDetailScreen(
 
     val statusUpper = transaction.status.uppercase()
     val isCancelled = statusUpper in listOf("CANCELLED", "CANCEL", "VOID", "VOIDED", "REFUND", "REFUNDED")
+    val isDraft = statusUpper == "DRAFT"
     val isReversalChild = !transaction.nidParentTransaction.isNullOrBlank()
     val cashierName = transaction.posUser?.user?.name ?: "Unknown"
     val hasPartialHistory = transaction.details?.any { it.qtyVoid > 0 || it.qtyRefund > 0 } == true
@@ -212,6 +213,7 @@ fun TransactionDetailScreen(
                 val isDual = !payment2Name.isNullOrBlank()
 
                 val paymentInfoText = when {
+                    isDraft -> "Rp ${formatStringNum(displayGrandTotal.toString())} - BELUM DIBAYAR (DRAFT)"
                     isCancelled -> "Rp ${formatStringNum(displayGrandTotal.toString())} - $payment1Name (${transaction.status})"
                     isDual -> "Rp ${formatStringNum(displayGrandTotal.toString())} - $payment1Name & $payment2Name (Split Payment)"
                     isDpPending -> "DP Rp ${formatStringNum(transaction.dpAmount.toString())} (Sisa Rp ${formatStringNum(transaction.remainingAmount.toString())}) - $payment1Name"
@@ -223,6 +225,28 @@ fun TransactionDetailScreen(
                     text = paymentInfoText,
                     textColor = if (isCancelled) Color.Red else Color.Black
                 )
+
+                if (isDraft) {
+                    Surface(
+                        color = Color(0xFFFFF3E0),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = "STATUS: DRAFT / DIGANTUNG",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFE65100)
+                            )
+                            Text(
+                                text = "Pesanan belum dibayar. Buka lewat ikon pesanan menggantung di kasir.",
+                                fontSize = 12.sp,
+                                color = Color(0xFFE65100)
+                            )
+                        }
+                    }
+                }
 
                 if (isDpPending) {
                     Surface(
@@ -448,6 +472,30 @@ fun TransactionDetailScreen(
                             }
                         }
 
+                        val shippingVal = (transaction.shippingCost ?: "0").toDoubleOrNull() ?: 0.0
+                        if (shippingVal > 0) {
+                            Surface(
+                                color = Color(0xFFF3F3F3),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(text = "Ongkos Kirim", fontSize = 12.sp, color = Color.Black)
+                                    Text(
+                                        text = formatStringNum(transaction.shippingCost ?: "0"),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.Black
+                                    )
+                                }
+                            }
+                        }
+
                         // Catatan Pesanan row
                         if (!transaction.orderNote.isNullOrBlank()) {
                             Surface(
@@ -635,7 +683,7 @@ fun TransactionDetailScreen(
                                 }
                             )
 
-                            if (onPrintReceipt != null) {
+                            if (onPrintReceipt != null && !isDraft) {
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 DropdownMenuItem(
                                     text = {
@@ -658,7 +706,7 @@ fun TransactionDetailScreen(
                             }
 
                             val pdfUrl = transaction.pdfUrl
-                            if (!pdfUrl.isNullOrBlank()) {
+                            if (!pdfUrl.isNullOrBlank() && !isDraft) {
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f))
                                 DropdownMenuItem(
                                     text = {
@@ -713,7 +761,7 @@ fun TransactionDetailScreen(
                                 )
                             }
 
-                            val canVoidRefund = statusUpper !in listOf("VOID", "REFUND", "CANCELLED", "CANCEL", "VOIDED", "REFUNDED") && !transaction.isFullyReversed
+                            val canVoidRefund = statusUpper !in listOf("VOID", "REFUND", "CANCELLED", "CANCEL", "VOIDED", "REFUNDED") && !transaction.isFullyReversed && !isDraft
 
                             if (canVoidRefund) {
                                 if (onItemVoidRefundClick != null) {

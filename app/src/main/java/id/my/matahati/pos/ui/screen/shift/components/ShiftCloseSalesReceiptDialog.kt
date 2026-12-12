@@ -23,6 +23,7 @@ import id.my.matahati.pos.model.ShiftResponse
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
 import id.my.matahati.pos.model.getTotalCancellationAmount
+import id.my.matahati.pos.model.getShippingAmount
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -168,6 +169,7 @@ fun ShiftCloseSalesReceiptDialog(
                         DashedDivider()
                         Spacer(modifier = Modifier.height(6.dp))
 
+                        val totalShippingVal = shift.getShippingAmount()
                         val netSalesVal = maxOf(0.0, totalSales - totalCancellationVal)
 
                         // Subtotal & Diskon
@@ -179,6 +181,9 @@ fun ShiftCloseSalesReceiptDialog(
                             ReceiptRow(label = "  Subtotal", value = formatNum(totalSales))
                         }
 
+                        if (totalShippingVal > 0) {
+                            ReceiptRow(label = "  Ongkos Kirim", value = formatNum(totalShippingVal), isItalic = true)
+                        }
                         ReceiptRow(label = "  Penjualan nett", value = formatNum(netSalesVal), isItalic = true)
 
                         Spacer(modifier = Modifier.height(10.dp))

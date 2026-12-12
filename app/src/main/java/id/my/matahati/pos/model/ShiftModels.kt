@@ -65,6 +65,7 @@ data class ShiftResponse(
     @SerializedName("cash_refund") val cashRefund: Double? = null,
     @SerializedName("cash_cancellation") val cashCancellation: Double? = null,
     @SerializedName("total_cancellation") val totalCancellation: Double? = null,
+    @SerializedName("total_shipping") val totalShipping: Double? = null,
     @SerializedName("offline_sales_total") val offlineSalesTotal: Double? = null,
     @SerializedName("offline_tax_total") val offlineTaxTotal: Double? = null,
     @SerializedName("online_sales_total") val onlineSalesTotal: Double? = null,
@@ -86,6 +87,9 @@ data class PaymentBreakdownItem(
 )
 
 typealias Shift = ShiftResponse
+
+/** Ongkos kirim shift: hanya informasi. Sudah termasuk dalam total penjualan dan penjualan nett (jangan dikurangkan lagi). */
+fun ShiftResponse.getShippingAmount(): Double = kotlin.math.abs(this.totalShipping ?: 0.0)
 
 fun ShiftResponse.getTotalCancellationAmount(): Double {
     val breakdownVoidSum = this.paymentBreakdown?.sumOf { kotlin.math.abs(it.voidAmount) } ?: 0.0

@@ -133,10 +133,13 @@ fun OlseraCartPanel(
     rewardDiscountAmount: Double = 0.0,
     onTebusPointClick: () -> Unit = {},
     onRemoveRedeemedReward: (Int) -> Unit = {},
-    onRedeemedRewardClick: (Int) -> Unit = {}
+    onRedeemedRewardClick: (Int) -> Unit = {},
+    shippingCost: Double = 0.0,
+    onShippingClick: () -> Unit = {},
+    onRemoveShippingClick: () -> Unit = {}
 ) {
     val subtotal = cartItems.sumOf { it.totalPrice }
-    val totalAmount = if (grandTotal > 0) grandTotal else (subtotal - discountAmount - rewardDiscountAmount).coerceAtLeast(0.0)
+    val totalAmount = if (grandTotal > 0) grandTotal else (subtotal - discountAmount - rewardDiscountAmount).coerceAtLeast(0.0) + shippingCost
     val redeemedProductRewards = redeemedRewards.withIndex().filter { it.value.reward.isProductReward }
     val redeemedPoints = LoyaltyCalculator.pointsFor(redeemedRewards.expanded())
     val totalItemsCount = cartItems.sumOf { it.quantity } + redeemedProductRewards.sumOf { it.value.units * it.value.reward.freeQuantity }
@@ -422,6 +425,55 @@ fun OlseraCartPanel(
                         }
                     }
 
+                    // Ongkos kirim: tampil tepat setelah baris diskon/pajak, sebelum catatan
+                    if (shippingCost > 0) {
+                        item {
+                            Surface(
+                                color = Color(0xFFE3F2FD),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = onShippingClick)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Ongkos Kirim",
+                                        fontSize = 12.sp,
+                                        color = Color.Black,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Rp ${formatRawCurrency(shippingCost)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.Black
+                                        )
+                                        IconButton(
+                                            onClick = onRemoveShippingClick,
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Hapus Ongkos Kirim",
+                                                tint = Color(0xFFD32F2F),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (orderNote.isNotBlank()) {
                         item {
                             Surface(
@@ -505,7 +557,7 @@ fun OlseraCartPanel(
             }.map { item ->
                 val onClickAction: () -> Unit = when (item) {
                     CartMenuItem.DISC_PESANAN -> onDiscountClick
-                    CartMenuItem.ONGKOS_KIRIM -> { {} }
+                    CartMenuItem.ONGKOS_KIRIM -> onShippingClick
                     CartMenuItem.CATATAN_PESANAN -> onOrderNoteClick
                     CartMenuItem.DILAYANI_OLEH -> onServedByClick
                     CartMenuItem.KIRIM_KE_DAPUR -> onSendToKitchenClick

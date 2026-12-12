@@ -214,6 +214,162 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    // ===== Ongkos Kirim =====
+    var shippingCost by mutableStateOf(0.0)
+    var shippingCourier by mutableStateOf("")
+    var isShippingLoading by mutableStateOf(false)
+    var shippingError by mutableStateOf<String?>(null)
+    /** Data pelanggan dari GET /customers/{id}; dipakai sebagai dasar PUT agar field lain tidak terhapus. */
+    var shippingCustomerDto by mutableStateOf<id.my.matahati.pos.model.CustomerDto?>(null)
+
+    fun resetShipping() {
+        shippingCost = 0.0
+        shippingCourier = ""
+        shippingError = null
+        shippingCustomerDto = null
+    }
+
+    fun clearShippingError() {
+        shippingError = null
+    }
+
+    fun loadCustomerForShipping(customerId: String) {
+        isShippingLoading = true
+        shippingError = null
+        shippingCustomerDto = null
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.getCustomer(customerId)
+                val dto = response.body()?.data
+                if (response.isSuccessful && dto != null) {
+                    shippingCustomerDto = dto
+                } else {
+                    shippingError = extractErrorMessage(response, "Gagal memuat data pelanggan (${response.code()}).")
+                }
+            } catch (e: Exception) {
+                shippingError = "Koneksi gagal: ${e.localizedMessage}"
+            } finally {
+                isShippingLoading = false
+            }
+        }
+    }
+
+    /**
+     * Simpan perubahan data pelanggan lewat PUT /customers/{id}. Field yang tidak ada di form
+     * dikirim ulang dari hasil GET. Form tidak ditutup saat gagal (onSuccess tidak dipanggil).
+     */
+    fun saveCustomerShipping(
+        customerId: String,
+        name: String,
+        phone: String,
+        address: String,
+        postalCode: String,
+        country: String,
+        province: String,
+        city: String,
+        district: String,
+        nidOutlet: String?,
+        onSuccess: (id.my.matahati.pos.model.Customer) -> Unit
+    ) {
+        val base = shippingCustomerDto
+        if (base == null) {
+            shippingError = "Data pelanggan belum dimuat. Coba lagi."
+            return
+        }
+        isShippingLoading = true
+        shippingError = null
+        val payload = id.my.matahati.pos.model.CreateCustomerRequest(
+            nidType = base.nidType ?: base.type?.nid,
+            nidOutlet = base.nidOutlet ?: nidOutlet?.toIntOrNull(),
+            name = name.trim(),
+            phone = phone.trim().ifEmpty { null },
+            email = base.cemail,
+            address = address.trim().ifEmpty { null },
+            customerType = base.type?.cname ?: base.customerType,
+            gender = base.gender,
+            membershipNo = base.membershipNo,
+            birthDate = base.birthDate,
+            notes = base.notes,
+            postalCode = postalCode.trim().ifEmpty { null },
+            country = country.trim().ifEmpty { null },
+            province = province.trim().ifEmpty { null },
+            city = city.trim().ifEmpty { null },
+            district = district.trim().ifEmpty { null }
+        )
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.updateCustomer(customerId, payload)
+                if (response.isSuccessful) {
+                    val updated = response.body()?.data?.toCustomer() ?: id.my.matahati.pos.model.Customer(
+                        id = customerId,
+                        nidType = payload.nidType,
+                        name = payload.name,
+                        phone = payload.phone ?: "",
+                        email = payload.email ?: "",
+                        address = payload.address ?: "",
+                        customerType = payload.customerType ?: "Guest",
+                        gender = payload.gender ?: "",
+                        membershipNo = payload.membershipNo ?: "",
+                        birthDate = payload.birthDate ?: "",
+                        notes = payload.notes ?: "",
+                        postalCode = payload.postalCode ?: "",
+                        country = payload.country ?: "Indonesia",
+                        province = payload.province ?: "",
+                        city = payload.city ?: "",
+                        district = payload.district ?: ""
+                    )
+                    val index = customers.indexOfFirst { it.id == customerId }
+                    if (index >= 0) customers[index] = updated
+                    isShippingLoading = false
+                    onSuccess(updated)
+                } else {
+                    shippingError = extractErrorMessage(response, "Gagal menyimpan pelanggan (${response.code()}).")
+                    isShippingLoading = false
+                }
+            } catch (e: Exception) {
+                shippingError = "Koneksi gagal: ${e.localizedMessage}"
+                isShippingLoading = false
+            }
+        }
+    }
+
+    /**
+     * Terapkan ongkir ke keranjang. Jika keranjang berasal dari draft yang sudah tersimpan
+     * (currentDraftId), ongkir juga disimpan ke server lewat PUT /pos/transactions/{id}/shipping.
+     * Jika gagal, state lokal tidak diubah dan dialog tetap terbuka.
+     */
+    fun applyShipping(cost: Double, courier: String, onSuccess: () -> Unit) {
+        val cleanCourier = courier.trim().take(50)
+        val draftId = currentDraftId
+        if (draftId == null) {
+            shippingCost = cost
+            shippingCourier = cleanCourier
+            onSuccess()
+            return
+        }
+        isShippingLoading = true
+        shippingError = null
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.updateTransactionShipping(
+                    draftId,
+                    id.my.matahati.pos.model.UpdateShippingRequest(cost, cleanCourier.ifEmpty { null })
+                )
+                if (response.isSuccessful && response.body()?.success != false) {
+                    shippingCost = cost
+                    shippingCourier = cleanCourier
+                    onSuccess()
+                } else {
+                    shippingError = extractErrorMessage(response, "Gagal menyimpan ongkos kirim (${response.code()}).")
+                }
+            } catch (e: Exception) {
+                shippingError = "Koneksi gagal: ${e.localizedMessage}"
+            } finally {
+                isShippingLoading = false
+            }
+        }
+    }
+
     // Tax Settings & Transaction Category States
     var offlineTaxSetting by mutableStateOf<id.my.matahati.pos.model.TaxSettingItem?>(null)
     var onlineTaxSetting by mutableStateOf<id.my.matahati.pos.model.TaxSettingItem?>(null)
@@ -360,16 +516,33 @@ class HomeViewModel : ViewModel() {
         return fallback
     }
 
+    private var heldOrdersJob: kotlinx.coroutines.Job? = null
+
     fun fetchHeldOrders(nidOutlet: String?) {
-        heldOrders.clear()
-        viewModelScope.launch {
+        // Batalkan fetch sebelumnya agar respons lama tidak menimpa hasil terbaru.
+        heldOrdersJob?.cancel()
+        heldOrdersJob = viewModelScope.launch {
             try {
-                val response = RetrofitClient.apiService.getTransactions(outletId = nidOutlet)
+                // Minta hanya status DRAFT dari server. Sebelumnya seluruh riwayat outlet (lengkap dengan
+                // detail/produk/combo) ditarik lalu disaring di aplikasi, sehingga lambat dan rawan timeout.
+                // Backend menentukan kategori ONLINE/OFFLINE dari outlet, jadi cukup satu request.
+                val response = RetrofitClient.apiService.getTransactions(
+                    outletId = nidOutlet,
+                    status = "DRAFT"
+                )
+                // Jika request gagal, pertahankan daftar yang ada (jangan dikosongkan).
                 if (response.isSuccessful && response.body()?.success == true) {
-                    val allTrx = response.body()?.data ?: emptyList()
-                    val drafts = allTrx.filter { it.status.uppercase() == "DRAFT" }
+                    val drafts = response.body()?.data.orEmpty()
+                        .filter { it.status.trim().uppercase() == "DRAFT" }
+                        .distinctBy { it.id }
+                        // Draft yang sedang dibuka di keranjang jangan muncul lagi oleh refresh yang terlambat.
+                        .filter { it.id != currentDraftId }
+                        .sortedByDescending { it.transactionDate }
+                    heldOrders.clear()
                     heldOrders.addAll(drafts)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("HeldOrders", "Error fetching DRAFT orders: ${e.message}", e)
             }
@@ -379,6 +552,7 @@ class HomeViewModel : ViewModel() {
     fun removeHeldOrderLocal(id: String) {
         heldOrders.removeAll { it.id == id }
     }
+
 
     fun deleteHeldOrder(context: android.content.Context? = null, id: String, nidOutlet: String?) {
         removeHeldOrderLocal(id)
@@ -513,6 +687,7 @@ class HomeViewModel : ViewModel() {
                 tableName = tableName,
                 discountAmount = discountAmount,
                 taxAmount = taxAmount,
+                shippingCost = shippingCost,
                 paxCount = paxCount,
                 taxSetting = taxSetting,
                 autoCut = receiptPrinter?.autoCut ?: true
@@ -605,6 +780,7 @@ class HomeViewModel : ViewModel() {
                 val errors = mutableListOf<String>()
                 val trxNo = currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo ?: "001"
                 val noteToPrint = orderNote?.ifBlank { null } ?: lastTransaction?.transaction?.orderNote
+                val remarkToPrint = orderRemark?.ifBlank { null } ?: lastTransaction?.transaction?.orderRemark
                 val finalCustName = customerName?.ifBlank { null } ?: lastTransaction?.transaction?.customerName
                 val finalOrderType = orderType?.ifBlank { null } ?: lastTransaction?.transaction?.orderType
                 val finalTableName = tableName?.ifBlank { null } ?: lastTransaction?.transaction?.tableName
@@ -628,7 +804,7 @@ class HomeViewModel : ViewModel() {
                                         val labelBytes = formatter.formatBarItemLabel(
                                             item = item,
                                             transactionNo = trxNo,
-                                            remark = orderRemark,
+                                            remark = remarkToPrint,
                                             printType = currentPrintType,
                                             autoCut = targetPrinter.autoCut
                                         )
@@ -652,6 +828,7 @@ class HomeViewModel : ViewModel() {
                                     orderType = finalOrderType,
                                     paxCount = paxCount,
                                     orderNote = noteToPrint,
+                                    remark = remarkToPrint,
                                     printType = currentPrintType,
                                     autoCut = targetPrinter.autoCut
                                 )
@@ -1628,6 +1805,7 @@ class HomeViewModel : ViewModel() {
         nidVoucher: Int? = null,
         nidOutlet: String?,
         orderNote: String? = null,
+        orderRemark: String? = null,
         userName: String = "",
         outletName: String = "",
         isTaxExempt: Boolean = false,
@@ -1650,6 +1828,7 @@ class HomeViewModel : ViewModel() {
             status = null,
             cancelNote = null,
             orderNote = orderNote,
+            orderRemark = orderRemark,
             userName = userName,
             outletName = outletName,
             isTaxExempt = isTaxExempt,
@@ -1700,17 +1879,22 @@ class HomeViewModel : ViewModel() {
         selectedPaymentDual: PaymentMethod? = null,
         dpAmount: Double? = null,
         orderNote: String? = null,
+        orderRemark: String? = null,
         isTaxExempt: Boolean = false,
         onSuccess: () -> Unit = {}
     ) {
+        // Metode bayar hanya disimpan ke draft bila memang ada DP / split payment.
+        // Jika tidak, pilihan sementara di layar bayar (mis. GO-FOOD) akan membuat draft
+        // tampak seperti transaksi yang sudah dibayar.
+        val hasDownPayment = (dpAmount ?: 0.0) > 0.0 || selectedPaymentDual != null
         executeTransaction(
             context = null,
             cartItems = cartItems,
             orderType = orderType,
             selectedCustomer = selectedCustomer,
-            selectedPayment = selectedPayment,
-            selectedPaymentDual = selectedPaymentDual,
-            dpAmount = dpAmount,
+            selectedPayment = if (hasDownPayment) selectedPayment else null,
+            selectedPaymentDual = if (hasDownPayment) selectedPaymentDual else null,
+            dpAmount = if (hasDownPayment) dpAmount else null,
             discount = discount,
             tax = tax,
             paidAmount = dpAmount ?: 0.0,
@@ -1718,6 +1902,7 @@ class HomeViewModel : ViewModel() {
             status = "DRAFT",
             cancelNote = null,
             orderNote = orderNote,
+            orderRemark = orderRemark,
             isTaxExempt = isTaxExempt,
             onSuccess = onSuccess
         )
@@ -1739,6 +1924,7 @@ class HomeViewModel : ViewModel() {
         status: String?,
         cancelNote: String?,
         orderNote: String? = null,
+        orderRemark: String? = null,
         userName: String = "",
         outletName: String = "",
         isTaxExempt: Boolean = false,
@@ -1809,8 +1995,11 @@ class HomeViewModel : ViewModel() {
             status = status,
             cancelNote = cancelNote,
             orderNote = orderNote?.ifBlank { null },
+            orderRemark = orderRemark?.trim()?.ifBlank { null },
             transactionCategory = currentCategory,
             isTaxExempt = isTaxExempt,
+            shippingCost = if (status == "CANCELLED") null else shippingCost,
+            courier = if (status == "CANCELLED") null else shippingCourier.trim().take(50).ifEmpty { null },
             passKey = passKey,
             details = details
         )

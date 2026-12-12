@@ -49,6 +49,7 @@ fun ReportScreen(
     onMenuClick: () -> Unit = {},
     onNavigateToTransaksi: () -> Unit = {},
     onNavigateToProductSalesSummary: () -> Unit = {},
+    onNavigateToDailyRecap: () -> Unit = {},
     onNavigateToPenutupanPenjualan: () -> Unit = {},
     viewModel: ReportViewModel = viewModel(),
     modifier: Modifier = Modifier
@@ -314,6 +315,8 @@ fun ReportScreen(
                     onNavigateToTransaksi()
                 } else if (selection == "Ringkasan Penjualan Produk") {
                     onNavigateToProductSalesSummary()
+                } else if (selection == "Rekap Penjualan") {
+                    onNavigateToDailyRecap()
                 } else if (selection == "Penutupan Penjualan") {
                     onNavigateToPenutupanPenjualan()
                 }
@@ -328,7 +331,7 @@ private fun ReportTypeSelectionDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    val options = listOf("Penutupan Penjualan", "Ringkasan Penjualan Produk", "Log Transaksi")
+    val options = listOf("Penutupan Penjualan", "Ringkasan Penjualan Produk", "Rekap Penjualan", "Log Transaksi")
     var tempSelection by remember { mutableStateOf(currentSelection) }
 
     AlertDialog(
