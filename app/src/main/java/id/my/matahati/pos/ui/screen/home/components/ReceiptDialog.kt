@@ -319,6 +319,15 @@ fun ReceiptDialog(
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 12.sp
                                     )
+                                    val earnedPoints = trx.loyaltyPointsTotal ?: 0.0
+                                    if (earnedPoints > 0) {
+                                        val earnedText = if (earnedPoints % 1.0 == 0.0) earnedPoints.toLong().toString() else earnedPoints.toString().replace('.', ',')
+                                        Text(
+                                            text = "Point Didapat : +$earnedText point",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 12.sp
+                                        )
+                                    }
                                 }
 
                                 if (!taxSetting?.receiptNote.isNullOrBlank()) {
