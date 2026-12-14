@@ -172,6 +172,12 @@ fun OlseraRemarkDialog(
                     label = { Text("Masukkan nomor remark") },
                     placeholder = { Text("Contoh: 001, 002") },
                     singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                    ),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onDone = { onSave(remarkText.trim()) }
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 

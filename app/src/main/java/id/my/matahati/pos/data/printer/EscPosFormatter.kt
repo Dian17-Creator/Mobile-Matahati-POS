@@ -2,6 +2,7 @@ package id.my.matahati.pos.data.printer
 
 import id.my.matahati.pos.model.CartItem
 import id.my.matahati.pos.model.TransactionData
+import id.my.matahati.pos.model.redeemedLabelFor
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
 import id.my.matahati.pos.model.getTotalCancellationAmount
@@ -123,7 +124,7 @@ class EscPosFormatter(private val cols: Int = 32) {
                 out.addAll("$line\n".toByteArray().toList())
             }
             if (item.isReward) {
-                out.addAll("    ** REDEEMED\n".toByteArray().toList())
+                out.addAll("    ${trx.redeemedLabelFor(item)}\n".toByteArray().toList())
             }
 
             val qtyLine = "    Rp. ${formatNum(item.price)}  x${item.quantity}"

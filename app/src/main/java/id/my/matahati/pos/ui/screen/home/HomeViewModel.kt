@@ -83,6 +83,8 @@ class HomeViewModel : ViewModel() {
     var currentPrintType by mutableStateOf("")
     var isPrintingFromHistory by mutableStateOf(false)
     var currentPrintTransactionNo by mutableStateOf<String?>(null)
+    // Remark yang sudah ditentukan saat konfirmasi cetak (agar tidak bergantung state UI yang bisa berubah/di-reset)
+    var currentPrintRemark by mutableStateOf<String?>(null)
     private var itemsToPrint: List<id.my.matahati.pos.model.CartItem> = emptyList()
 
     // History States
@@ -780,7 +782,7 @@ class HomeViewModel : ViewModel() {
                 val errors = mutableListOf<String>()
                 val trxNo = currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo ?: "001"
                 val noteToPrint = orderNote?.ifBlank { null } ?: lastTransaction?.transaction?.orderNote
-                val remarkToPrint = orderRemark?.ifBlank { null } ?: lastTransaction?.transaction?.orderRemark
+                val remarkToPrint = orderRemark?.trim()?.ifBlank { null } ?: currentPrintRemark
                 val finalCustName = customerName?.ifBlank { null } ?: lastTransaction?.transaction?.customerName
                 val finalOrderType = orderType?.ifBlank { null } ?: lastTransaction?.transaction?.orderType
                 val finalTableName = tableName?.ifBlank { null } ?: lastTransaction?.transaction?.tableName
@@ -2323,6 +2325,13 @@ class HomeViewModel : ViewModel() {
         }
         
         if (tickets.isNotEmpty()) {
+            // Cetak dari riwayat/popup sukses memakai remark milik transaksi itu sendiri,
+            // bukan remark keranjang yang sedang aktif (bisa kosong atau milik pesanan lain).
+            currentPrintRemark = if (isPrintingFromHistory) {
+                lastTransaction?.transaction?.orderRemark?.trim()?.ifBlank { null }
+            } else {
+                orderRemark?.trim()?.ifBlank { null }
+            }
             val snapshotTickets = tickets.mapValues { it.value.toList() }
             receiptTickets = snapshotTickets.toMutableMap()
             currentPrintType = if (type == "PERUBAHAN") "PERUBAHAN PESANAN" else "CETAK ULANG PESANAN"
@@ -2332,7 +2341,7 @@ class HomeViewModel : ViewModel() {
                     context = context,
                     tickets = snapshotTickets,
                     orderNote = lastTransaction?.transaction?.orderNote,
-                    orderRemark = orderRemark
+                    orderRemark = currentPrintRemark
                 )
                 closeSimulatedReceipt(context, userName, outletName, onAutoFinishCheckout)
             } else {

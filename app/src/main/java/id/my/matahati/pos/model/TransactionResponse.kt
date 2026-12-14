@@ -19,6 +19,29 @@ data class TransactionData(
     @SerializedName("details") val details: List<TransactionDetailModel>? = null
 )
 
+/**
+ * Label keterangan untuk item hasil tebus poin, mis. "** REDEEMED (50 pts)".
+ * Poin diambil dari loyalty_redemptions yang produknya sama dengan item.
+ * Jika tidak ada data poin yang cocok, hanya "** REDEEMED".
+ */
+fun TransactionModel.redeemedLabelFor(item: TransactionDetailModel): String {
+    val redemptions = loyaltyRedemptions.orEmpty()
+    val pid = item.productId.toIntOrNull()
+    // 1) cocok lewat ID produk, 2) cocok lewat nama reward/produk,
+    // 3) cadangan: hanya ada satu tebusan dan satu item reward di transaksi ini.
+    var matched = if (pid == null) emptyList() else redemptions.filter { it.productId == pid }
+    if (matched.isEmpty()) {
+        matched = redemptions.filter { it.rewardName.isNotBlank() && it.rewardName.trim().equals(item.productName.trim(), ignoreCase = true) }
+    }
+    if (matched.isEmpty() && redemptions.size == 1 && details?.count { it.isReward } == 1) {
+        matched = redemptions
+    }
+    val used = matched.sumOf { it.pointUsed }
+    if (used <= 0) return "** REDEEMED"
+    val text = if (used % 1.0 == 0.0) used.toLong().toString() else used.toString().replace('.', ',')
+    return "** REDEEMED ($text pts)"
+}
+
 data class TransactionModel(
     @SerializedName("nid") val id: String = "",
     @SerializedName("cnotransaction") val transactionNo: String = "",
