@@ -2880,7 +2880,7 @@ fun HomeScreen(
                     context = context,
                     tickets = viewModel.receiptTickets,
                     orderNote = orderNote,
-                    orderRemark = orderRemark,
+                    orderRemark = null, // memakai viewModel.currentPrintRemark yang sudah ditentukan saat konfirmasi cetak
                     customerName = selectedCustomer?.name,
                     orderType = orderType,
                     tableName = viewModel.selectedTable.ifBlank { null },

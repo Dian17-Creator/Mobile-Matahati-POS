@@ -29,14 +29,14 @@ import java.util.Locale
 fun getPaymentMethodPriorityRank(name: String): Int {
     val upperName = name.trim().uppercase()
     return when {
+        // 94. Semua metode Xendit selalu paling bawah (setelah Debit), apa pun kata lain di namanya
+        upperName.contains("XENDIT") -> 94
+
         // 1. Cash / Tunai / Kas
         upperName.contains("CASH") || upperName.contains("TUNAI") || upperName == "KAS" -> 1
 
         // 2. Qris / QR
         upperName.contains("QRIS") || upperName.contains("QR") -> 2
-
-        // 3. Debit BCA / Debit
-        upperName.contains("DEBIT") -> 3
 
         // 4. Shopee-Food / Shopee Food / Shopee
         upperName.contains("SHOPEE") -> 4
@@ -59,6 +59,9 @@ fun getPaymentMethodPriorityRank(name: String): Int {
 
         // 92. Kredit BCA / Kredit
         upperName.contains("KREDIT") -> 92
+
+        // 93. Debit BCA / Debit (ditampilkan setelah Kredit)
+        upperName.contains("DEBIT") -> 93
 
         // Other methods (Middle section)
         else -> 50

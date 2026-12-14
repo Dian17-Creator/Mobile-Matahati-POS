@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.my.matahati.pos.model.TransactionData
+import id.my.matahati.pos.model.redeemedLabelFor
 import id.my.matahati.pos.ui.theme.AppPrimaryColor
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -173,7 +174,7 @@ fun ReceiptDialog(
                                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                         Text(text = item.productName, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                                         if (item.isReward) {
-                                            Text(text = "    ** REDEEMED", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(text = "    ${trx.redeemedLabelFor(item)}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text(
