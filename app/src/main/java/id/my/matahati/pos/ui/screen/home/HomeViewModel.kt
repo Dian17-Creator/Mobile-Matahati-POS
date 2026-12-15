@@ -780,7 +780,8 @@ class HomeViewModel : ViewModel() {
 
                 var anyFailure = false
                 val errors = mutableListOf<String>()
-                val trxNo = currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo ?: "001"
+                val actualTrxNo = (currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo)?.ifBlank { null }
+                val trxNo = actualTrxNo ?: "001"
                 val noteToPrint = orderNote?.ifBlank { null } ?: lastTransaction?.transaction?.orderNote
                 val remarkToPrint = orderRemark?.trim()?.ifBlank { null } ?: currentPrintRemark
                 val finalCustName = customerName?.ifBlank { null } ?: lastTransaction?.transaction?.customerName
@@ -805,7 +806,8 @@ class HomeViewModel : ViewModel() {
                                     repeat(repeatCount) {
                                         val labelBytes = formatter.formatBarItemLabel(
                                             item = item,
-                                            transactionNo = trxNo,
+                                            // Tanpa nomor transaksi asli, jangan cetak "001" palsu: baris "No:" dibiarkan kosong.
+                                            transactionNo = actualTrxNo.orEmpty(),
                                             remark = remarkToPrint,
                                             printType = currentPrintType,
                                             autoCut = targetPrinter.autoCut
@@ -1569,6 +1571,8 @@ class HomeViewModel : ViewModel() {
                         city = request.city ?: "",
                         district = request.district ?: ""
                     )
+                    // Server memakai ulang pelanggan bila nomor HP sudah terdaftar: jangan tampil dobel di daftar.
+                    customers.removeAll { it.id == newCustomer.id }
                     customers.add(0, newCustomer)
                     onSuccess(newCustomer)
                 } else {

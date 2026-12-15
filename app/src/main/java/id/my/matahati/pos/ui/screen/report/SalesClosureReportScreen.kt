@@ -1,5 +1,10 @@
 package id.my.matahati.pos.ui.screen.report
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -95,6 +102,9 @@ fun SalesClosureReportScreen(
             rawDateTime
         }
     }
+
+    fun closureShareText(): String =
+        dailyData?.let { reportViewModel.buildShareText(it, savedOutletName, userName) }.orEmpty()
 
     LaunchedEffect(selectedDayItems, nidOutlet) {
         if (selectedDayItems.isNotEmpty()) {
@@ -199,6 +209,8 @@ fun SalesClosureReportScreen(
                             )
                         }
                     },
+                    onCopyClick = { copyClosureText(context, closureShareText()) },
+                    onShareClick = { shareClosureText(context, closureShareText()) },
                     formatTimeDisplay = ::formatTimeDisplay,
                     formatNumberDisplay = ::formatNumberDisplay
                 )
@@ -387,11 +399,16 @@ fun SalesClosureReportScreen(
                                     shadowElevation = 8.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Box(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(12.dp)
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
+                                        ClosureShareButtons(
+                                            onCopy = { copyClosureText(context, closureShareText()) },
+                                            onShare = { shareClosureText(context, closureShareText()) }
+                                        )
                                         Button(
                                             onClick = {
                                                 if (reportViewModel.isShowPrintPreviewEnabled(context)) {
@@ -506,6 +523,8 @@ private fun MobileSalesClosureReportContent(
     isPrinting: Boolean,
     onDateFilterClick: () -> Unit,
     onPrintClick: () -> Unit,
+    onCopyClick: () -> Unit,
+    onShareClick: () -> Unit,
     formatTimeDisplay: (String?) -> String,
     formatNumberDisplay: (Double) -> String
 ) {
@@ -652,6 +671,11 @@ private fun MobileSalesClosureReportContent(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        ClosureShareButtons(onCopy = onCopyClick, onShare = onShareClick)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     // Button CETAK (Mobile Version)
                     Button(
                         onClick = onPrintClick,
@@ -677,6 +701,59 @@ private fun MobileSalesClosureReportContent(
                     }
                 }
             }
+        }
+    }
+}
+
+private fun copyClosureText(context: Context, text: String) {
+    if (text.isBlank()) return
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("Penutupan Penjualan", text))
+    Toast.makeText(context, "Penutupan penjualan disalin", Toast.LENGTH_SHORT).show()
+}
+
+private fun shareClosureText(context: Context, text: String) {
+    if (text.isBlank()) return
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    val chooser = Intent.createChooser(sendIntent, "Bagikan Penutupan Penjualan")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(chooser)
+}
+
+@Composable
+private fun ClosureShareButtons(
+    onCopy: () -> Unit,
+    onShare: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        OutlinedButton(
+            onClick = onCopy,
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+        ) {
+            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("SALIN", fontWeight = FontWeight.Bold)
+        }
+        Button(
+            onClick = onShare,
+            colors = ButtonDefaults.buttonColors(containerColor = OlseraBlueHeader),
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+        ) {
+            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("BAGIKAN", fontWeight = FontWeight.Bold, color = Color.White)
         }
     }
 }
