@@ -10,7 +10,7 @@ object RetrofitClient {
 
     // Using localhost with adb reverse
     //const val BASE_URL = "http://localhost:8000/" // untuk akses local dengan localhost
-    //const val BASE_URL = "http://10.228.48.152:8000/" // Suntuk akses local dengan ip
+    //const val BASE_URL = "http://192.168.18.187:8000/" // Suntuk akses local dengan ip
 
     const val BASE_URL = "https://pos.matahaticafe.com/"
 

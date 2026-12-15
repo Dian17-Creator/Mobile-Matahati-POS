@@ -3402,6 +3402,7 @@ fun HomeScreen(
                     .clickable(enabled = false) {}
             ) {
                 AddCustomerPanel(
+                    existingCustomers = viewModel.customers,
                     customerTypes = viewModel.customerTypes,
                     provinces = viewModel.provinces,
                     regencies = viewModel.regencies,
@@ -3470,6 +3471,7 @@ fun HomeScreen(
             ) {
                 AddCustomerPanel(
                     customerToEdit = customerToEdit,
+                    existingCustomers = viewModel.customers,
                     customerTypes = viewModel.customerTypes,
                     provinces = viewModel.provinces,
                     regencies = viewModel.regencies,

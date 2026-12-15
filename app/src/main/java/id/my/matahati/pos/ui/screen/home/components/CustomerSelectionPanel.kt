@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.my.matahati.pos.model.Customer
+import id.my.matahati.pos.model.PhoneNormalizer
 
 import id.my.matahati.pos.ui.theme.AppPrimaryColor
 import id.my.matahati.pos.ui.theme.AppPrimaryLight
@@ -47,11 +48,15 @@ fun CustomerSelectionPanel(
     var searchQuery by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
 
+    // Cari berdasarkan nama, nomor telepon (0 / 62 / +62 dianggap sama), dan tipe pelanggan.
     val filteredCustomers = remember(searchQuery, customers) {
-        if (searchQuery.isBlank()) customers
+        val query = searchQuery.trim()
+        if (query.isEmpty()) customers
         else customers.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-            it.phone.contains(searchQuery, ignoreCase = true)
+            it.name.contains(query, ignoreCase = true) ||
+            it.phone.contains(query, ignoreCase = true) ||
+            PhoneNormalizer.matchesSearch(it.phone, query) ||
+            it.customerType.contains(query, ignoreCase = true)
         }
     }
 
@@ -137,7 +142,7 @@ fun CustomerSelectionPanel(
                                     Box(contentAlignment = Alignment.CenterStart) {
                                         if (searchQuery.isEmpty()) {
                                             Text(
-                                                text = "Cari pelanggan...",
+                                                text = "Cari nama, telepon, atau tipe...",
                                                 color = Color.White.copy(alpha = 0.7f),
                                                 fontSize = 13.sp
                                             )
@@ -145,8 +150,21 @@ fun CustomerSelectionPanel(
                                         innerTextField()
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1f)
                             )
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Hapus pencarian",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 

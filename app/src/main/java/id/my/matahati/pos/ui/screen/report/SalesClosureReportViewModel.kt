@@ -279,6 +279,84 @@ class SalesClosureReportViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Menyusun teks penutupan penjualan harian untuk dibagikan (WhatsApp, dll).
+     * Isinya mengikuti struk cetak dan layar penutupan penjualan.
+     */
+    fun buildShareText(
+        data: DailySalesClosureData,
+        savedOutletName: String? = null,
+        userName: String? = null
+    ): String {
+        val idLocale = Locale.forLanguageTag("id-ID")
+        val numberFormat = java.text.NumberFormat.getNumberInstance(idLocale).apply { maximumFractionDigits = 0 }
+        fun num(v: Double) = numberFormat.format(v)
+        fun rp(v: Double) = if (v < 0) "-Rp ${num(-v)}" else "Rp ${num(v)}"
+
+        fun dayText(apiDate: String): String = runCatching {
+            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(apiDate)!!
+            SimpleDateFormat("EEEE, dd MMM yyyy", idLocale).format(d)
+        }.getOrDefault(apiDate.ifBlank { "-" })
+
+        fun timeText(raw: String?): String {
+            if (raw.isNullOrBlank()) return "-"
+            if (raw == "Masih Berjalan") return raw
+            return runCatching {
+                val clean = raw.replace("T", " ").replace(".000000Z", "").replace("Z", "")
+                val d = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).parse(clean)!!
+                SimpleDateFormat("dd MMM yyyy HH:mm", idLocale).format(d)
+            }.getOrDefault(raw)
+        }
+
+        val outletName = savedOutletName?.takeIf { it.isNotBlank() } ?: "Outlet"
+        val cashier = data.cashierNames.takeIf { it.isNotBlank() && it != "-" } ?: (userName ?: "-")
+        val subtotal = if (data.subtotal > 0) data.subtotal else data.totalSales
+
+        return buildString {
+            appendLine("*PENUTUPAN PENJUALAN HARIAN*")
+            appendLine(outletName)
+            appendLine(dayText(data.dateApi))
+            appendLine()
+            appendLine("Kasir: $cashier")
+            appendLine("Mulai Shift: ${timeText(data.earliestOpenedAt)}")
+            appendLine("Shift Berakhir: ${timeText(data.latestClosedAt)}")
+            appendLine("Jumlah Shift: ${data.shiftsCount}")
+            appendLine()
+            appendLine("Jumlah Tamu: ${data.totalPaxs}")
+            appendLine("Jumlah Resi: ${data.totalReceipts}")
+            appendLine()
+            appendLine("*PENJUALAN*")
+            appendLine("Total Penjualan: ${rp(data.totalSales)}")
+            appendLine("- Subtotal: ${rp(subtotal)}")
+            if (data.discountAmount > 0) appendLine("- Diskon Bill: -${rp(data.discountAmount)}")
+            if (data.totalShipping > 0) appendLine("- Ongkos Kirim: ${rp(data.totalShipping)}")
+            appendLine("- Penjualan Nett: ${rp(data.netSales)}")
+            appendLine()
+            appendLine("*KAS*")
+            // Spasi non-breaking agar indentasi tidak dipangkas aplikasi chat
+            val indent = "      "
+            appendLine("${indent}Kas Penjualan: ${rp(data.cashSales)}")
+            appendLine("${indent}Kas Pengembalian: ${rp(data.refundCash)}")
+            appendLine("${indent}Kas Pembatalan: ${rp(data.cancellationCash)}")
+            appendLine("${indent}Kas Masuk-Keluar: ${rp(data.netCashMovement)}")
+            appendLine("*Total Kas Diharapkan (Laci): ${rp(data.expectedCash)}*")
+
+            val nonCash = data.paymentBreakdownList.filter {
+                it.name.trim().uppercase() !in setOf("CASH", "TUNAI", "KAS")
+            }
+            if (nonCash.isNotEmpty()) {
+                appendLine()
+                appendLine("*NON-TUNAI*")
+                nonCash.forEach { pm ->
+                    appendLine("*${pm.name}: ${rp(pm.net)}*")
+                    appendLine("- Penjualan: ${rp(pm.sales)}")
+                    appendLine("- Pengembalian: ${rp(pm.refund)}")
+                    appendLine("- Batal: ${rp(pm.voidAmount)}")
+                }
+            }
+        }.trimEnd()
+    }
+
     fun clearPrintMessage() {
         printMessage = null
     }

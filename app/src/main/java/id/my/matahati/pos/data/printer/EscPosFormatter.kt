@@ -581,8 +581,9 @@ class EscPosFormatter(private val cols: Int = 32) {
     ): ByteArray {
         val out = mutableListOf<Byte>()
         val now = dateTimeStr ?: SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")).format(java.util.Date())
-        val cleanTrxNo = if (transactionNo.isNotBlank()) transactionNo else "001"
         val cleanRemark = remark?.trim()?.ifBlank { null }
+        // Bila remark kosong, baris "No:" diisi 3 karakter terakhir nomor transaksi (cnotransaction), mis. ...0012 -> 012
+        val transactionSuffix = transactionNo.trim().takeLast(3)
 
         // Indent 2 spasi di margin kiri agar teks agak masuk ke kanan dan tidak terpotong tepi kiri stiker
         val indent = "  "
@@ -596,9 +597,9 @@ class EscPosFormatter(private val cols: Int = 32) {
         // Margin atas agar baris pertama tidak terpotong tepi atas stiker
         out.addAll("\n".toByteArray().toList())
 
-        // 1. Remark / Transaction Header (e.g. No: SF 387 or No: )
+        // 1. Remark / Transaction Header (e.g. No: SF 387, atau No: 012 dari 3 digit akhir nomor transaksi)
         out.addAll(BOLD_ON.toList())
-        val headerLine = if (!cleanRemark.isNullOrBlank()) "No: $cleanRemark" else "No: "
+        val headerLine = "No: ${cleanRemark ?: transactionSuffix}"
         val wrappedHeader = wrapText(headerLine, effectiveCols)
         wrappedHeader.forEach { line ->
             out.addAll("$indent$line\n".toByteArray().toList())

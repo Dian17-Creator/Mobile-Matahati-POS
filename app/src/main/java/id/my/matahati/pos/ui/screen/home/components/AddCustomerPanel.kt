@@ -30,6 +30,7 @@ import id.my.matahati.pos.data.remote.Regency
 import id.my.matahati.pos.model.CreateCustomerRequest
 import id.my.matahati.pos.model.Customer
 import id.my.matahati.pos.model.CustomerTypeDto
+import id.my.matahati.pos.model.PhoneNormalizer
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -51,6 +52,7 @@ fun AddCustomerPanel(
     isRegenciesLoading: Boolean = false,
     isDistrictsLoading: Boolean = false,
     regionError: String? = null,
+    existingCustomers: List<Customer> = emptyList(),
     onLoadProvinces: () -> Unit = {},
     onSelectProvince: (Province) -> Unit = {},
     onSelectRegency: (Regency) -> Unit = {},
@@ -117,6 +119,21 @@ fun AddCustomerPanel(
         )
     }
     var notesInput by remember(customerToEdit) { mutableStateOf(customerToEdit?.notes ?: "") }
+
+    // Nomor HP harus unik: cari pelanggan lain dengan nomor yang sama (0 / 62 / +62 dianggap sama).
+    val duplicatePhoneOwner = remember(phoneInput, existingCustomers, customerToEdit) {
+        val normalizedPhone = PhoneNormalizer.normalize(phoneInput)
+        if (normalizedPhone == null) {
+            null
+        } else {
+            existingCustomers.firstOrNull {
+                it.id != customerToEdit?.id && PhoneNormalizer.normalize(it.phone) == normalizedPhone
+            }
+        }
+    }
+    val duplicatePhoneMessage = duplicatePhoneOwner?.let {
+        "Nomor sudah terdaftar atas nama ${it.name}"
+    }
 
     // Form State - Alamat (prefilled if editing)
     var addressInput by remember(customerToEdit) { mutableStateOf(customerToEdit?.address ?: "") }
@@ -410,7 +427,8 @@ fun AddCustomerPanel(
                         label = "Telpon",
                         value = phoneInput,
                         onValueChange = { phoneInput = it },
-                        keyboardType = KeyboardType.Phone
+                        keyboardType = KeyboardType.Phone,
+                        errorText = duplicatePhoneMessage
                     )
 
                     // Tanggal Lahir (Boxed Button Date Picker)
@@ -512,10 +530,22 @@ fun AddCustomerPanel(
                 }
             }
 
+            // Pesan nomor kembar tetap terlihat di tab Alamat (tombol Simpan dinonaktifkan)
+            if (duplicatePhoneMessage != null && selectedTab != 0) {
+                Text(
+                    text = "$duplicatePhoneMessage (periksa kolom Telpon di tab Profil)",
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
             // Bottom Action: Simpan / Simpan Perubahan Button
             Button(
                 onClick = {
-                    if (nameInput.isNotBlank()) {
+                    if (nameInput.isNotBlank() && duplicatePhoneOwner == null) {
                         val genderValue = when (genderInput) {
                             "Laki-laki" -> "MALE"
                             "Perempuan" -> "FEMALE"
@@ -542,7 +572,7 @@ fun AddCustomerPanel(
                         onSubmit(req)
                     }
                 },
-                enabled = nameInput.isNotBlank(),
+                enabled = nameInput.isNotBlank() && duplicatePhoneOwner == null,
                 colors = ButtonDefaults.buttonColors(containerColor = PanelBlueHeader),
                 shape = RoundedCornerShape(0.dp),
                 modifier = Modifier
@@ -681,7 +711,8 @@ private fun CustomInputField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
-    keyboardType: KeyboardType = KeyboardType.Text
+    keyboardType: KeyboardType = KeyboardType.Text,
+    errorText: String? = null
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val colors = TextFieldDefaults.colors(
@@ -723,6 +754,15 @@ private fun CustomInputField(
             )
         }
     )
+
+    if (errorText != null) {
+        Text(
+            text = errorText,
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+    }
 }
 
 @Composable
