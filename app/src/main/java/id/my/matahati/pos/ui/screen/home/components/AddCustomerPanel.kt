@@ -112,7 +112,11 @@ fun AddCustomerPanel(
     }
     var membershipNoInput by remember(customerToEdit) { mutableStateOf(customerToEdit?.membershipNo ?: "") }
     var emailInput by remember(customerToEdit) { mutableStateOf(customerToEdit?.email ?: "") }
-    var phoneInput by remember(customerToEdit) { mutableStateOf(customerToEdit?.phone ?: "") }
+    // Telpon: kode negara (dropdown, default +62) + nomor lokal tanpa 0 di depan (mis. 82239191783).
+    val initialPhone = remember(customerToEdit) { splitPhone(customerToEdit?.phone) }
+    var phoneCode by remember(customerToEdit) { mutableStateOf(initialPhone.first) }
+    var phoneLocal by remember(customerToEdit) { mutableStateOf(initialPhone.second) }
+    val phoneInput = if (phoneLocal.isBlank()) "" else phoneCode + phoneLocal
     var birthDateInput by remember(customerToEdit) {
         mutableStateOf(
             customerToEdit?.birthDate?.ifEmpty { "01 Jan 1900" } ?: "01 Jan 1900"
@@ -423,11 +427,15 @@ fun AddCustomerPanel(
                     )
 
                     // Telpon (Floating Label Underline Input)
-                    CustomInputField(
+                    PhoneInputField(
                         label = "Telpon",
-                        value = phoneInput,
-                        onValueChange = { phoneInput = it },
-                        keyboardType = KeyboardType.Phone,
+                        countryCode = phoneCode,
+                        onCountryCodeChange = { phoneCode = it },
+                        number = phoneLocal,
+                        onNumberChange = { input ->
+                            // Hanya angka; angka 0 di depan dibuang karena kode negara sudah dipilih.
+                            phoneLocal = input.filter { it.isDigit() }.trimStart('0')
+                        },
                         errorText = duplicatePhoneMessage
                     )
 
@@ -701,6 +709,118 @@ private fun PanelHeaderTabItem(
                 .fillMaxWidth()
                 .height(3.dp)
                 .background(if (isSelected) Color.White else Color.Transparent)
+        )
+    }
+}
+
+private val PhoneCountryCodes = listOf(
+    "+62", "+60", "+65", "+61", "+66", "+63", "+81", "+82", "+86", "+91", "+966", "+971", "+44", "+1"
+)
+
+/** Pecah nomor tersimpan (+6282..., 082..., 6282...) menjadi (kode negara, nomor lokal tanpa 0). */
+private fun splitPhone(phone: String?): Pair<String, String> {
+    val raw = phone?.trim().orEmpty()
+    if (raw.isEmpty()) return "+62" to ""
+    val digits = raw.filter { it.isDigit() }
+    if (raw.startsWith("+")) {
+        // Cocokkan kode terpanjang dulu (mis. +966 sebelum +96)
+        val code = PhoneCountryCodes.sortedByDescending { it.length }
+            .firstOrNull { digits.startsWith(it.drop(1)) }
+        if (code != null) return code to digits.drop(code.length - 1).trimStart('0')
+        return "+62" to digits
+    }
+    val canonical = PhoneNormalizer.canonicalDigits(raw)
+    return if (canonical.startsWith("62")) "+62" to canonical.drop(2) else "+62" to digits.trimStart('0')
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PhoneInputField(
+    label: String,
+    countryCode: String,
+    onCountryCodeChange: (String) -> Unit,
+    number: String,
+    onNumberChange: (String) -> Unit,
+    errorText: String? = null
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val colors = TextFieldDefaults.colors(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
+        focusedIndicatorColor = PanelBlueHeader,
+        unfocusedIndicatorColor = PanelBlueHeader.copy(alpha = 0.6f),
+        focusedLabelColor = PanelBlueHeader,
+        unfocusedLabelColor = PanelBlueHeader.copy(alpha = 0.7f),
+        focusedTextColor = Color(0xFF222222),
+        unfocusedTextColor = Color(0xFF222222)
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        // Dropdown kode negara
+        Box {
+            Row(
+                modifier = Modifier
+                    .clickable { expanded = true }
+                    .padding(end = 12.dp, top = 12.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = countryCode,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = PanelBlueHeader
+                )
+                Text(text = " ▾", fontSize = 12.sp, color = PanelBlueHeader)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                PhoneCountryCodes.forEach { code ->
+                    DropdownMenuItem(
+                        text = { Text(code) },
+                        onClick = {
+                            onCountryCodeChange(code)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+
+        androidx.compose.foundation.text.BasicTextField(
+            value = number,
+            onValueChange = onNumberChange,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            interactionSource = interactionSource,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = Color(0xFF222222)),
+            modifier = Modifier.weight(1f),
+            decorationBox = @Composable { innerTextField ->
+                TextFieldDefaults.DecorationBox(
+                    value = number,
+                    innerTextField = innerTextField,
+                    enabled = true,
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+                    interactionSource = interactionSource,
+                    label = { Text(text = label, fontSize = 14.sp) },
+                    placeholder = { Text(text = "82xxxxxxxxx", fontSize = 15.sp) },
+                    colors = colors,
+                    contentPadding = PaddingValues(start = 0.dp, end = 0.dp, top = 4.dp, bottom = 4.dp)
+                )
+            }
+        )
+    }
+
+    if (errorText != null) {
+        Text(
+            text = errorText,
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 2.dp)
         )
     }
 }
