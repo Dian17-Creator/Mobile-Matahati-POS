@@ -1887,6 +1887,7 @@ class HomeViewModel : ViewModel() {
         orderNote: String? = null,
         orderRemark: String? = null,
         isTaxExempt: Boolean = false,
+        silent: Boolean = false,
         onSuccess: () -> Unit = {}
     ) {
         // Metode bayar hanya disimpan ke draft bila memang ada DP / split payment.
@@ -1910,6 +1911,7 @@ class HomeViewModel : ViewModel() {
             orderNote = orderNote,
             orderRemark = orderRemark,
             isTaxExempt = isTaxExempt,
+            silent = silent,
             onSuccess = onSuccess
         )
     }
@@ -1936,6 +1938,8 @@ class HomeViewModel : ViewModel() {
         isTaxExempt: Boolean = false,
         passKey: String? = null,
         redeemedRewards: List<id.my.matahati.pos.model.RedeemedReward> = emptyList(),
+        // Simpan draft diam-diam (tanpa pesan "digantung"): dipakai "Kirim ke Dapur" agar server tahu item terkirim.
+        silent: Boolean = false,
         onSuccess: (() -> Unit)? = null
     ) {
         if (isSubmitting) return
@@ -1962,7 +1966,8 @@ class HomeViewModel : ViewModel() {
                 TransactionDetailRequest(
                     productId = it.product.id,
                     quantity = it.quantity,
-                    note = it.encodeNoteWithSentQty()
+                    note = it.encodeNoteWithSentQty(),
+                    sentQuantity = it.sentQuantity.coerceIn(0, it.quantity)
                 )
             }
 
@@ -2024,6 +2029,11 @@ class HomeViewModel : ViewModel() {
                         if (status == "CANCELLED") {
                             closeReceiptDialog()
                             transactionSuccessMessage = "Pesanan berhasil dibatalkan dan dicatat."
+                            onSuccess?.invoke()
+                        } else if (status == "DRAFT" && silent) {
+                            // Keranjang tetap aktif; simpan id draft agar kirim berikutnya memperbarui draft yang sama.
+                            currentDraftId = body.data.transaction?.id?.takeIf { it.isNotBlank() }
+                            fetchHeldOrders(nidOutlet)
                             onSuccess?.invoke()
                         } else if (status == "DRAFT") {
                             transactionSuccessMessage = "Pesanan berhasil digantung (Draft)."
@@ -2196,7 +2206,38 @@ class HomeViewModel : ViewModel() {
         showKitchenPrintDialog = true
     }
 
+    /** Transaksi tersimpan/dibayar yang sedang dicetak ke dapur lewat riwayat atau dialog sukses. */
+    private var historyKitchenTransaction: TransactionModel? = null
+
+    /**
+     * Setelah tiket dapur dari transaksi tersimpan/dibayar dicetak, tandai item-itemnya terkirim di server
+     * supaya muncul di tab Pesanan. Gagal tidak menghalangi cetak; hanya dicatat di log.
+     */
+    fun sendHistoryTransactionToKitchen() {
+        val transaction = historyKitchenTransaction ?: return
+        val transactionId = transaction.id.takeIf { it.isNotBlank() } ?: return
+        val category = (transaction.transactionCategory ?: activeTransactionCategory)
+            .ifBlank { "OFFLINE" }
+            .uppercase()
+
+        viewModelScope.launch {
+            try {
+                val response = RetrofitClient.apiService.sendOrderToKitchen(
+                    transactionId,
+                    id.my.matahati.pos.model.KitchenSendRequest(category)
+                )
+                if (!response.isSuccessful || response.body()?.success != true) {
+                    Log.e("KitchenSend", "Gagal menandai terkirim ke dapur: HTTP ${response.code()}")
+                }
+            } catch (e: Exception) {
+                Log.e("KitchenSend", "Gagal menandai terkirim ke dapur: ${e.message}")
+            }
+            pesananRealtime.refresh(activeOutletId?.toString(), force = true)
+        }
+    }
+
     fun openKitchenPrintDialogFromHistory(context: android.content.Context, transaction: TransactionModel) {
+        historyKitchenTransaction = transaction
         currentPrintTransactionNo = transaction.transactionNo
         lastTransaction = TransactionData(transaction = transaction, details = transaction.details)
         val items = transaction.details?.map { detail ->
@@ -2335,6 +2376,10 @@ class HomeViewModel : ViewModel() {
                 lastTransaction?.transaction?.orderRemark?.trim()?.ifBlank { null }
             } else {
                 orderRemark?.trim()?.ifBlank { null }
+            }
+            if (isPrintingFromHistory) {
+                // Transaksi tersimpan/dibayar: beri tahu server agar itemnya muncul di tab Pesanan.
+                sendHistoryTransactionToKitchen()
             }
             val snapshotTickets = tickets.mapValues { it.value.toList() }
             receiptTickets = snapshotTickets.toMutableMap()

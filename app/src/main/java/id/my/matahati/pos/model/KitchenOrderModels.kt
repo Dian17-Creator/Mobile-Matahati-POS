@@ -84,6 +84,15 @@ data class KitchenItemCheckRequest(
     @SerializedName("ctransaction_category") val transactionCategory: String
 )
 
+/** Body POST api/pos/kitchen-orders/{id}/send (kirim ke dapur untuk pesanan yang sudah tersimpan/dibayar). */
+data class KitchenSendRequest(
+    @SerializedName("ctransaction_category") val transactionCategory: String
+)
+
+data class KitchenSendData(
+    @SerializedName("order") val order: KitchenOrder? = null
+)
+
 data class KitchenItemCheckData(
     @SerializedName("fcompleted") val isCompleted: Boolean = false,
     @SerializedName("order") val order: KitchenOrder? = null
