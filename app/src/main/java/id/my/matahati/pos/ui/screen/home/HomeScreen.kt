@@ -2850,11 +2850,32 @@ fun HomeScreen(
                     onAutoFinishCheckout = null,
                     onUpdateActiveCart = { updatedItems ->
                         // Perbarui status sentQuantity di keranjang lokal
+                        var sentChanged = false
                         updatedItems.forEach { updated ->
                             val idx = cartItems.indexOfFirst { it.product.id == updated.product.id }
                             if (idx >= 0) {
+                                if (cartItems[idx].sentQuantity != updated.sentQuantity) sentChanged = true
                                 cartItems[idx] = updated
                             }
+                        }
+                        // Kirim ke dapur: simpan keranjang sebagai draft (tanpa mengosongkan keranjang)
+                        // supaya server tahu item yang terkirim dan menampilkannya di tab Pesanan.
+                        if (sentChanged) {
+                            viewModel.holdCurrentCart(
+                                cartItems = cartItems.toList(),
+                                orderType = orderType,
+                                selectedCustomer = selectedCustomer,
+                                discount = baseDiscountAmount,
+                                tax = taxCalculationResult.taxAmount,
+                                nidOutlet = activeNidOutlet,
+                                selectedPayment = viewModel.paymentMethods.find { it.id == viewModel.savedDraftPaymentId },
+                                selectedPaymentDual = viewModel.paymentMethods.find { it.id == viewModel.savedDraftPaymentDualId },
+                                dpAmount = viewModel.savedDraftDpAmount,
+                                orderNote = orderNote,
+                                orderRemark = orderRemark,
+                                isTaxExempt = taxCalculationResult.isTaxExempt,
+                                silent = true
+                            )
                         }
                     }
                 )

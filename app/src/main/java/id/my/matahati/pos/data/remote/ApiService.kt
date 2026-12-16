@@ -200,6 +200,13 @@ interface ApiService {
         @Body request: id.my.matahati.pos.model.KitchenItemCheckRequest
     ): Response<BaseResponse<id.my.matahati.pos.model.KitchenItemCheckData>>
 
+    /** Tandai semua item pesanan sebagai terkirim ke dapur (dipakai setelah pesanan tersimpan/dibayar). */
+    @POST("api/pos/kitchen-orders/{id}/send")
+    suspend fun sendOrderToKitchen(
+        @Path("id") transactionId: String,
+        @Body request: id.my.matahati.pos.model.KitchenSendRequest
+    ): Response<BaseResponse<id.my.matahati.pos.model.KitchenSendData>>
+
     @POST("api/pos/transactions/{id}/void")
     suspend fun voidTransaction(
         @Path("id") id: String,
