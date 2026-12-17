@@ -524,14 +524,30 @@ private fun KitchenOrderCard(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "No. ${order.transactionNo}",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Black,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "No. ${order.transactionNo}",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                val dateTimeText = remember(startMillis) { startMillis?.let { formatOrderDateTime(it) } }
+                if (dateTimeText != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = dateTimeText,
+                        fontSize = 11.sp,
+                        color = Color.Gray,
+                        maxLines = 1
+                    )
+                }
+            }
             val metaInfo = listOfNotNull(
                 orderTypeLabel(order.orderType),
                 order.tableName?.takeIf { it.isNotBlank() }?.let { "Meja $it" },
@@ -678,6 +694,10 @@ private fun TimerChip(text: String, contentColor: Color, containerColor: Color) 
         }
     }
 }
+
+/** Jam & tanggal pesanan, mis. "08:49 17/12/2026" (zona waktu sama dengan saat di-parse). */
+private fun formatOrderDateTime(millis: Long): String =
+    java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", Locale.US).format(java.util.Date(millis))
 
 /** Format durasi jam:menit:detik, misalnya 00:07:23. */
 private fun formatElapsed(durationMs: Long): String {
