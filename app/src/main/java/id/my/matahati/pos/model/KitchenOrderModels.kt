@@ -95,5 +95,9 @@ data class KitchenSendData(
 
 data class KitchenItemCheckData(
     @SerializedName("fcompleted") val isCompleted: Boolean = false,
-    @SerializedName("order") val order: KitchenOrder? = null
+    @SerializedName("order") val order: KitchenOrder? = null,
+    /** Bagian pesanan yang belum tersaji (tab Pesanan Sekarang); null bila tidak ada. */
+    @SerializedName("active_order") val activeOrder: KitchenOrder? = null,
+    /** Bagian pesanan yang sudah tersaji (tab Riwayat); null bila tidak ada. */
+    @SerializedName("history_order") val historyOrder: KitchenOrder? = null
 )

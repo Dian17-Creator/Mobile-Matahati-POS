@@ -434,7 +434,11 @@ fun AddCustomerPanel(
                         number = phoneLocal,
                         onNumberChange = { input ->
                             // Hanya angka; angka 0 di depan dibuang karena kode negara sudah dipilih.
-                            phoneLocal = input.filter { it.isDigit() }.trimStart('0')
+                            // Bila kode negara +62 dan nomor ditempel dengan awalan 62 (mis. 62822...), awalan itu dibuang juga.
+                            val digits = input.filter { it.isDigit() }
+                            val code = phoneCode.drop(1)
+                            val withoutCode = if (digits.length > code.length + 6 && digits.startsWith(code)) digits.drop(code.length) else digits
+                            phoneLocal = withoutCode.trimStart('0')
                         },
                         errorText = duplicatePhoneMessage
                     )

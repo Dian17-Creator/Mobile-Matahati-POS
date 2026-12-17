@@ -154,12 +154,13 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
 
         mutationVersion++
         pendingItems[key] = targetServed
-        replaceOrder(applyPendingItems(order))
+        replaceOrder(applyPendingItems(order), item.id)
 
         scope.launch {
             var resultMessage: String? = null
-            var serverOrder: KitchenOrder? = null
-            var removeOrder = false
+            var activePart: KitchenOrder? = null
+            var historyPart: KitchenOrder? = null
+            var synced = false
             try {
                 val response = RetrofitClient.apiService.setKitchenItemServed(
                     transactionId = order.id,
@@ -171,8 +172,10 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
                 )
                 val data = response.body()?.data
                 if (response.isSuccessful && response.body()?.success == true && data != null) {
-                    serverOrder = data.order
-                    removeOrder = data.order == null
+                    // Satu pesanan bisa terbelah: item belum tersaji di aktif, item sudah tersaji di riwayat.
+                    activePart = data.activeOrder
+                    historyPart = data.historyOrder
+                    synced = true
                     if (data.isCompleted && order.status != STATUS_COMPLETED) {
                         resultMessage = "Pesanan ${order.transactionNo} selesai disajikan."
                     }
@@ -187,12 +190,14 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
                 mutationVersion++
             }
 
-            when {
-                serverOrder != null -> placeOrder(applyPendingItems(serverOrder))
-                removeOrder -> removeOrder(order.id)
+            if (synced) {
+                removeOrder(order.id)
+                activePart?.let { placeActive(applyPendingItems(it)) }
+                historyPart?.let { completedOrders.add(0, applyPendingItems(it)) }
+            } else {
                 // Gagal: kembalikan item ke status sebelum dicentang.
-                else -> findOrder(order.id)?.let { current ->
-                    replaceOrder(applyPendingItems(current.withItemServed(item.id, item.isServed)))
+                findOrderWithItem(order.id, item.id)?.let { current ->
+                    replaceOrder(applyPendingItems(current.withItemServed(item.id, item.isServed)), item.id)
                 }
             }
             resultMessage?.let { _messages.tryEmit(it) }
@@ -210,28 +215,26 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
         return result
     }
 
-    /** Ganti pesanan di daftar tempatnya berada sekarang (tanpa memindahkan daftar). */
-    private fun replaceOrder(order: KitchenOrder) {
-        val activeIndex = activeOrders.indexOfFirst { it.id == order.id }
+    /**
+     * Ganti pesanan di daftar tempat [itemId] berada sekarang (tanpa memindahkan daftar).
+     * Pesanan yang terbelah bisa ada di kedua daftar, jadi daftar dipilih lewat item yang diubah.
+     */
+    private fun replaceOrder(order: KitchenOrder, itemId: Long) {
+        val activeIndex = activeOrders.indexOfFirst { it.id == order.id && it.items.any { i -> i.id == itemId } }
         if (activeIndex >= 0) {
             activeOrders[activeIndex] = order
             return
         }
-        val completedIndex = completedOrders.indexOfFirst { it.id == order.id }
+        val completedIndex = completedOrders.indexOfFirst { it.id == order.id && it.items.any { i -> i.id == itemId } }
         if (completedIndex >= 0) {
             completedOrders[completedIndex] = order
         }
     }
 
-    /** Taruh pesanan di daftar sesuai statusnya (aktif / riwayat). */
-    private fun placeOrder(order: KitchenOrder) {
-        removeOrder(order.id)
-        if (order.status == STATUS_COMPLETED) {
-            completedOrders.add(0, order)
-        } else {
-            val insertAt = activeOrders.indexOfFirst { (it.startedAt ?: "") > (order.startedAt ?: "") }
-            if (insertAt >= 0) activeOrders.add(insertAt, order) else activeOrders.add(order)
-        }
+    /** Taruh bagian pesanan yang belum tersaji di daftar aktif, urut dari yang terlama. */
+    private fun placeActive(order: KitchenOrder) {
+        val insertAt = activeOrders.indexOfFirst { (it.startedAt ?: "") > (order.startedAt ?: "") }
+        if (insertAt >= 0) activeOrders.add(insertAt, order) else activeOrders.add(order)
     }
 
     private fun removeOrder(orderId: Long) {
@@ -239,8 +242,9 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
         completedOrders.removeAll { it.id == orderId }
     }
 
-    private fun findOrder(orderId: Long): KitchenOrder? =
-        activeOrders.firstOrNull { it.id == orderId } ?: completedOrders.firstOrNull { it.id == orderId }
+    private fun findOrderWithItem(orderId: Long, itemId: Long): KitchenOrder? =
+        activeOrders.firstOrNull { it.id == orderId && it.items.any { i -> i.id == itemId } }
+            ?: completedOrders.firstOrNull { it.id == orderId && it.items.any { i -> i.id == itemId } }
 
     private fun KitchenOrder.withItemServed(itemId: Long, served: Boolean): KitchenOrder {
         val updatedItems = items.map { if (it.id == itemId) it.copy(isServed = served) else it }

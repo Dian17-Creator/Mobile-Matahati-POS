@@ -457,9 +457,11 @@ class EscPosFormatter(private val cols: Int = 32) {
         orderNote: String? = null,
         remark: String? = null,
         printType: String? = null,
-        autoCut: Boolean = true
+        autoCut: Boolean = true,
+        dateTimeStr: String? = null
     ): ByteArray {
         val out = mutableListOf<Byte>()
+        val now = dateTimeStr ?: SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")).format(java.util.Date())
 
         // Initialize
         out.addAll(INIT.toList())
@@ -495,6 +497,11 @@ class EscPosFormatter(private val cols: Int = 32) {
         out.addAll(ALIGN_CENTER.toList())
         out.addAll(BOLD_ON.toList())
         out.addAll("$typeAndTable\n".toByteArray().toList())
+
+        // Tanggal & jam cetak, tepat di bawah baris DINE-IN / TAKE-AWAY
+        out.addAll(BOLD_OFF.toList())
+        out.addAll("$now\n".toByteArray().toList())
+        out.addAll(BOLD_ON.toList())
 
         if (!printType.isNullOrBlank()) {
             val upperPrintType = printType.uppercase()
