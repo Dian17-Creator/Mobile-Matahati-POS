@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,11 +69,13 @@ fun ItemVoidRefundDialog(
             color = Color.White,
             modifier = Modifier
                 .width(480.dp)
+                .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.92f).dp)
                 .padding(16.dp),
             shadowElevation = 8.dp
         ) {
             Column(
                 modifier = Modifier
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp)
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.Start

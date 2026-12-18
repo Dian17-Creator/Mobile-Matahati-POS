@@ -2,6 +2,9 @@ package id.my.matahati.pos.ui.screen.home.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
@@ -41,11 +44,13 @@ fun VoidRefundDialog(
             color = Color.White,
             modifier = Modifier
                 .width(440.dp)
+                .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.92f).dp)
                 .padding(16.dp),
             shadowElevation = 8.dp
         ) {
             Column(
                 modifier = Modifier
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp)
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.Start
