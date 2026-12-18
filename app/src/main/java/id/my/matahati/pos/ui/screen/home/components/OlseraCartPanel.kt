@@ -298,7 +298,7 @@ fun OlseraCartPanel(
 
                 items(
                     items = cartItems,
-                    key = { it.product.id }
+                    key = { it.lineId }
                 ) { cartItem ->
 
                     OlseraCartItemRow(
