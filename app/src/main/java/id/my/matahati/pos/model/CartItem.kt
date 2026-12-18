@@ -10,7 +10,9 @@ data class CartItem(
     val sentQuantity: Int = 0, // Track how many items already sent to kitchen/bar
     val isOnlineOrder: Boolean = false,
     val customDeliveryPrice: Double? = null,
-    val orderType: String = ""
+    val orderType: String = "",
+    // ID unik per baris keranjang, supaya produk yang sama bisa punya beberapa baris terpisah.
+    val lineId: String = java.util.UUID.randomUUID().toString()
 ) {
     val unitPrice: Double
         get() = customDeliveryPrice ?: if (orderType.isNotBlank()) product.getPriceForOrderType(orderType) else product.getEffectivePrice(isOnlineOrder)

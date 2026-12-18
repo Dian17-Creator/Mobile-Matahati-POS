@@ -370,21 +370,11 @@ fun HomeScreen(
         } else {
             val isOnline = viewModel.isOnlineOrDeliveryOrderType(orderType)
             val deliveryPrice = if (product.isFoodDeliveryOrderType(orderType)) product.getPriceForOrderType(orderType) else null
-            val existingIndex = cartItems.indexOfFirst { it.product.id == product.id }
+            // Produk yang sama selalu masuk sebagai baris baru (bukan menambah qty baris lama).
+            val totalInCart = cartItems.filter { it.product.id == product.id }.sumOf { it.quantity }
             var targetItem: CartItem? = null
-            if (existingIndex >= 0) {
-                val item = cartItems[existingIndex]
-                if (isTrackStock && item.quantity + 1 > product.stock) {
-                    android.widget.Toast.makeText(context, "Stok tidak mencukupi. Sisa stok: ${product.stock}", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    targetItem = item.copy(
-                        quantity = item.quantity + 1,
-                        isOnlineOrder = isOnline,
-                        customDeliveryPrice = deliveryPrice,
-                        orderType = orderType
-                    )
-                    cartItems[existingIndex] = targetItem
-                }
+            if (isTrackStock && totalInCart + 1 > product.stock) {
+                android.widget.Toast.makeText(context, "Stok tidak mencukupi. Sisa stok: ${product.stock}", android.widget.Toast.LENGTH_SHORT).show()
             } else {
                 targetItem = CartItem(
                     product = product,
@@ -396,8 +386,8 @@ fun HomeScreen(
                 cartItems.add(targetItem)
             }
 
-            // Otomatis buka detail item khusus tampilan Tablet
-            if (isTabletScreen && targetItem != null) {
+            // Otomatis buka detail item (tablet dan phone)
+            if (targetItem != null) {
                 selectedCartItem = targetItem
                 showEditDialog = true
             }
@@ -405,11 +395,12 @@ fun HomeScreen(
     }
 
     val onIncreaseQuantity: (CartItem) -> Unit = { item ->
-        val index = cartItems.indexOfFirst { it.product.id == item.product.id }
+        val index = cartItems.indexOfFirst { it.lineId == item.lineId }
         if (index >= 0) {
             val currentItem = cartItems[index]
             val isTrackStock = currentItem.product.isTrackStock
-            if (isTrackStock && currentItem.quantity + 1 > currentItem.product.stock) {
+            val totalInCart = cartItems.filter { it.product.id == currentItem.product.id }.sumOf { it.quantity }
+            if (isTrackStock && totalInCart + 1 > currentItem.product.stock) {
                 android.widget.Toast.makeText(context, "Stok tidak mencukupi. Sisa stok: ${currentItem.product.stock}", android.widget.Toast.LENGTH_SHORT).show()
             } else {
                 cartItems[index] = item.copy(quantity = item.quantity + 1)
@@ -418,7 +409,7 @@ fun HomeScreen(
     }
 
     val onDecreaseQuantity: (CartItem) -> Unit = { item ->
-        val index = cartItems.indexOfFirst { it.product.id == item.product.id }
+        val index = cartItems.indexOfFirst { it.lineId == item.lineId }
         if (index >= 0) {
             val currentItem = cartItems[index]
             if (currentItem.quantity > 1) {
@@ -433,12 +424,13 @@ fun HomeScreen(
         }
     }
 
-    val onUpdateCartItem: (String, Int, String) -> Unit = { productId, newQty, newNote ->
-        val index = cartItems.indexOfFirst { it.product.id == productId }
+    val onUpdateCartItem: (String, Int, String) -> Unit = { lineId, newQty, newNote ->
+        val index = cartItems.indexOfFirst { it.lineId == lineId }
         if (index >= 0) {
             val currentItem = cartItems[index]
             val isTrackStock = currentItem.product.isTrackStock
-            if (isTrackStock && newQty > currentItem.product.stock) {
+            val otherQty = cartItems.filter { it.lineId != lineId && it.product.id == currentItem.product.id }.sumOf { it.quantity }
+            if (isTrackStock && otherQty + newQty > currentItem.product.stock) {
                 android.widget.Toast.makeText(context, "Stok tidak mencukupi. Sisa stok: ${currentItem.product.stock}", android.widget.Toast.LENGTH_SHORT).show()
             } else {
                 cartItems[index] = currentItem.copy(
@@ -450,8 +442,8 @@ fun HomeScreen(
         }
     }
 
-    val onRemoveCartItem: (String) -> Unit = { productId ->
-        val index = cartItems.indexOfFirst { it.product.id == productId }
+    val onRemoveCartItem: (String) -> Unit = { lineId ->
+        val index = cartItems.indexOfFirst { it.lineId == lineId }
         if (index >= 0) {
             cartItems.removeAt(index)
         }
@@ -2291,7 +2283,7 @@ fun HomeScreen(
                                     }
                                 }
                             } else {
-                                onUpdateCartItem(selectedCartItem!!.product.id, newQty, newNote)
+                                onUpdateCartItem(selectedCartItem!!.lineId, newQty, newNote)
                             }
                         },
                         onRemoveItem = {
@@ -2301,7 +2293,7 @@ fun HomeScreen(
                                 viewModel.resetLoyaltyClientRef()
                                 editingRedeemedIndex = null
                             } else {
-                                onRemoveCartItem(selectedCartItem!!.product.id)
+                                onRemoveCartItem(selectedCartItem!!.lineId)
                             }
                         }
                     )
@@ -2852,7 +2844,7 @@ fun HomeScreen(
                         // Perbarui status sentQuantity di keranjang lokal
                         var sentChanged = false
                         updatedItems.forEach { updated ->
-                            val idx = cartItems.indexOfFirst { it.product.id == updated.product.id }
+                            val idx = cartItems.indexOfFirst { it.lineId == updated.lineId }
                             if (idx >= 0) {
                                 if (cartItems[idx].sentQuantity != updated.sentQuantity) sentChanged = true
                                 cartItems[idx] = updated
