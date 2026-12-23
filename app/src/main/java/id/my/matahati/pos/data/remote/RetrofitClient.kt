@@ -36,6 +36,9 @@ object RetrofitClient {
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
+        // Jangan kirim ulang POST diam-diam saat koneksi putus; percobaan ulang dikendalikan aplikasi
+        // dengan client_request_id agar tidak membuat transaksi ganda.
+        .retryOnConnectionFailure(false)
         .build()
 
     val apiService: ApiService by lazy {

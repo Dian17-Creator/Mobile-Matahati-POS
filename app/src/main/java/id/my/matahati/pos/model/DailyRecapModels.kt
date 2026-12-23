@@ -44,6 +44,9 @@ data class DailyRecapData(
     @SerializedName("grand_total")
     val grandTotal: Double = 0.0,
 
+    @SerializedName("total_shipping")
+    val totalShipping: Double = 0.0,
+
     @SerializedName("text")
     val text: String = ""
 )

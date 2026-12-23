@@ -29,6 +29,8 @@ data class TransactionRequest(
     @SerializedName("pass_key") val passKey: String? = null,
     @SerializedName("loyalty_redemptions") val loyaltyRedemptions: List<LoyaltyRedemptionRequest>? = null,
     @SerializedName("loyalty_client_ref") val loyaltyClientRef: String? = null,
+    /** Kunci idempotensi: percobaan ulang atas checkout yang sama dikenali backend dan tidak membuat transaksi ganda. */
+    @SerializedName("client_request_id") val clientRequestId: String? = null,
     @SerializedName("details") val details: List<TransactionDetailRequest>
 )
 

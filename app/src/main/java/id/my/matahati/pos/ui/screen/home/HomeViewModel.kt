@@ -119,6 +119,29 @@ class HomeViewModel : ViewModel() {
     private var loyaltyFetchJob: kotlinx.coroutines.Job? = null
     private var pendingLoyaltyClientRef: String? = null
 
+    /**
+     * Kunci idempotensi percobaan kirim transaksi. Dipertahankan saat gagal/timeout agar kasir yang menekan
+     * tombol lagi mengirim kunci yang sama (backend mengembalikan transaksi yang sudah tercatat), dan diganti
+     * bila isi request berubah atau setelah sukses.
+     */
+    private var pendingClientRequestId: String? = null
+    private var pendingClientRequestFingerprint: Int? = null
+
+    private fun clientRequestIdFor(request: TransactionRequest): String {
+        val fingerprint = request.copy(clientRequestId = null).hashCode()
+        val existing = pendingClientRequestId
+        if (existing != null && pendingClientRequestFingerprint == fingerprint) return existing
+        return java.util.UUID.randomUUID().toString().also {
+            pendingClientRequestId = it
+            pendingClientRequestFingerprint = fingerprint
+        }
+    }
+
+    fun clearClientRequestId() {
+        pendingClientRequestId = null
+        pendingClientRequestFingerprint = null
+    }
+
     fun clearLoyaltyState() {
         loyaltyFetchJob?.cancel()
         loyaltyBalance = null
@@ -1985,7 +2008,7 @@ class HomeViewModel : ViewModel() {
             null
         }
 
-        val request = TransactionRequest(
+        val baseRequest = TransactionRequest(
             loyaltyRedemptions = if (sendRedemptions) id.my.matahati.pos.model.LoyaltyCalculator.toRequests(redeemedRewards) else null,
             loyaltyClientRef = loyaltyClientRef,
             nid = currentDraftId?.toIntOrNull(),
@@ -2014,6 +2037,7 @@ class HomeViewModel : ViewModel() {
             passKey = passKey,
             details = details
         )
+        val request = baseRequest.copy(clientRequestId = clientRequestIdFor(baseRequest))
 
         viewModelScope.launch {
             try {
@@ -2021,6 +2045,7 @@ class HomeViewModel : ViewModel() {
                 if (response.isSuccessful) {
                     val body = response.body()
                     if (body?.success == true && body.data != null) {
+                        clearClientRequestId()
                         val previousDraftId = currentDraftId
                         if (previousDraftId != null) {
                             currentDraftId = null
@@ -2079,7 +2104,8 @@ class HomeViewModel : ViewModel() {
                     transactionError = parsedError
                 }
             } catch (e: Exception) {
-                transactionError = "Koneksi gagal: ${e.localizedMessage}"
+                transactionError = "Koneksi gagal: ${e.localizedMessage}. Transaksi mungkin sudah tercatat; " +
+                    "tekan Bayar sekali lagi untuk memastikan (tidak akan tercatat ganda)."
             } finally {
                 isSubmitting = false
             }
