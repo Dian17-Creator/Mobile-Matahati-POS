@@ -722,8 +722,6 @@ private fun OlseraCartItemRow(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.DarkGray,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Start
             )
 
@@ -809,9 +807,7 @@ private fun OlseraRedeemedRewardRow(
                 text = reward.productName ?: reward.name,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.DarkGray,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = Color.DarkGray
             )
             Text(
                 text = "Redeemed (${formatRawCurrency(reward.pointRequired * item.units)} pts)",

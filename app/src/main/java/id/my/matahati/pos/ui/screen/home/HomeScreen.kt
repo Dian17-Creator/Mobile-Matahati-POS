@@ -155,6 +155,14 @@ fun HomeScreen(
     
     val cartItems = remember { mutableStateListOf<CartItem>() }
 
+    // Keranjang dikosongkan = percobaan bayar sebelumnya sudah ditinggalkan. Pesanan berikutnya, walau isinya
+    // sama persis, harus memakai client_request_id baru agar tidak dianggap pengulangan oleh backend.
+    LaunchedEffect(Unit) {
+        snapshotFlow { cartItems.isEmpty() }.collect { isEmpty ->
+            if (isEmpty) viewModel.clearClientRequestId()
+        }
+    }
+
     val switchOutletAction: (id.my.matahati.pos.model.OutletItem) -> Unit = { targetOutlet ->
         cartItems.clear()
         orderType = ""

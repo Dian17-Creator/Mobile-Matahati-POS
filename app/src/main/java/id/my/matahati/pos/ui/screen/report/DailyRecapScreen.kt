@@ -599,6 +599,9 @@ private fun TotalOmsetSection(recap: DailyRecapData) {
                 )
             }
         }
+        if (recap.totalShipping > 0.0) {
+            RecapRow(label = "Termasuk Ongkos Kirim", value = ReportViewModel.formatRupiah(recap.totalShipping))
+        }
         Spacer(modifier = Modifier.height(4.dp))
     }
 }
