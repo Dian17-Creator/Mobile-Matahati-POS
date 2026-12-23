@@ -2258,7 +2258,7 @@ class HomeViewModel : ViewModel() {
             } catch (e: Exception) {
                 Log.e("KitchenSend", "Gagal menandai terkirim ke dapur: ${e.message}")
             }
-            pesananRealtime.refresh(activeOutletId?.toString(), force = true)
+            pesananRealtime.refresh(activeOutletId?.toString())
         }
     }
 
