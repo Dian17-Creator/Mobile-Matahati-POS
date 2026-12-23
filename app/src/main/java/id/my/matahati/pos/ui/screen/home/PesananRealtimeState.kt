@@ -14,11 +14,8 @@ import id.my.matahati.pos.model.KitchenOrder
 import id.my.matahati.pos.model.KitchenOrderItem
 import id.my.matahati.pos.model.parseServerDateTimeMillis
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import retrofit2.Response
@@ -56,39 +53,21 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
     val messages: SharedFlow<String> = _messages
 
     private val fetchMutex = Mutex()
-    private var backgroundJob: Job? = null
-    private var backgroundOutletId: String? = null
     private var currentOutletId: String? = null
-    private var lastFetchAtMs = 0L
 
     /** Naik setiap ada perubahan centang, agar hasil polling yang dimulai sebelumnya tidak menimpa perubahan itu. */
     private var mutationVersion = 0
 
     fun isItemPending(orderId: Long, itemId: Long): Boolean = pendingItems.containsKey(itemKey(orderId, itemId))
 
-    /**
-     * Sinkronisasi latar belakang (titik merah di tombol Pesanan). Aman dipanggil berulang;
-     * polling hanya diulang dari awal bila outlet berganti.
-     */
-    fun startBackgroundSync(outletId: String?) {
-        if (outletId.isNullOrBlank()) return
-        if (backgroundJob?.isActive == true && backgroundOutletId == outletId) return
-
-        backgroundJob?.cancel()
-        backgroundOutletId = outletId
-        backgroundJob = scope.launch {
-            while (isActive) {
-                refresh(outletId)
-                delay(BACKGROUND_INTERVAL_MS)
-            }
-        }
+    /** Ambil data satu kali (tanpa polling), untuk titik merah di tombol Pesanan. */
+    fun syncOnce(outletId: String?) {
+        scope.launch { refresh(outletId) }
     }
 
-    /** Ambil ulang daftar pesanan. Tanpa [force], permintaan dilewati bila baru saja mengambil data. */
-    suspend fun refresh(outletId: String?, force: Boolean = false) {
+    /** Ambil ulang daftar pesanan. Dilewati bila pengambilan lain masih berjalan. */
+    suspend fun refresh(outletId: String?) {
         if (outletId.isNullOrBlank()) return
-        val startedAt = System.currentTimeMillis()
-        if (!force && startedAt - lastFetchAtMs < MIN_FETCH_GAP_MS) return
         if (!fetchMutex.tryLock()) return
 
         try {
@@ -97,7 +76,6 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
                 activeOrders.clear()
                 completedOrders.clear()
             }
-            lastFetchAtMs = startedAt
             val versionAtStart = mutationVersion
 
             val response = RetrofitClient.apiService.getKitchenOrders(outletId)
@@ -136,7 +114,7 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
     fun refreshManually(outletId: String?) {
         scope.launch {
             isLoading = true
-            refresh(outletId, force = true)
+            refresh(outletId)
             isLoading = false
         }
     }
@@ -268,9 +246,6 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
         private const val TAG = "PesananRealtime"
         private const val STATUS_COMPLETED = "COMPLETED"
         private const val HTTP_SERVICE_UNAVAILABLE = 503
-        private const val BACKGROUND_INTERVAL_MS = 10_000L
-        private const val MIN_FETCH_GAP_MS = 3_000L
-
         /** Interval polling saat halaman Pesanan Real-Time terbuka. */
         const val SCREEN_POLL_INTERVAL_MS = 5_000L
     }

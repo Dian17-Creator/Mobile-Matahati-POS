@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.my.matahati.pos.data.printer.BluetoothPrinterManager
 import id.my.matahati.pos.model.CartItem
@@ -193,7 +195,7 @@ fun HomeScreen(
         shiftViewModel.checkCurrentShift(newOutletIdStr, context = context, userId = viewModel.selectedServedBy?.nidUser)
         viewModel.fetchHeldOrders(newOutletIdStr)
         viewModel.loadServedByUsers(outletIdInt, currentUserId = userId, currentUserName = userName)
-        viewModel.pesananRealtime.startBackgroundSync(newOutletIdStr)
+        viewModel.pesananRealtime.syncOnce(newOutletIdStr)
     }
 
     val selectedCategoryName = categories.find { it.id == selectedCategoryId }?.name ?: "Semua Kategori"
@@ -291,7 +293,7 @@ fun HomeScreen(
         viewModel.fetchData(activeNidOutlet)
         viewModel.loadServedByUsers(outletId, currentUserId = userId, currentUserName = userName)
         viewModel.fetchHeldOrders(activeNidOutlet)
-        viewModel.pesananRealtime.startBackgroundSync(activeNidOutlet)
+        viewModel.pesananRealtime.syncOnce(activeNidOutlet)
         shiftViewModel.checkCurrentShift(activeNidOutlet, context = context, userId = viewModel.selectedServedBy?.nidUser)
     }
 
@@ -727,7 +729,7 @@ fun HomeScreen(
             shiftViewModel.checkCurrentShift(newOutletIdStr, context = context, userId = viewModel.selectedServedBy?.nidUser)
             viewModel.fetchHeldOrders(newOutletIdStr)
             viewModel.loadServedByUsers(outletIdInt, currentUserId = userId, currentUserName = userName)
-            viewModel.pesananRealtime.startBackgroundSync(newOutletIdStr)
+            viewModel.pesananRealtime.syncOnce(newOutletIdStr)
         }
 
         ModalNavigationDrawer(
@@ -1004,11 +1006,14 @@ fun HomeScreen(
                             }
                             "pesanan_realtime" -> {
                                 val pesananState = viewModel.pesananRealtime
-                                // Polling hanya selama halaman ini terbuka; otomatis berhenti saat keluar.
-                                LaunchedEffect(activeNidOutlet) {
-                                    while (true) {
-                                        pesananState.refresh(activeNidOutlet, force = true)
-                                        kotlinx.coroutines.delay(PesananRealtimeState.SCREEN_POLL_INTERVAL_MS)
+                                // Polling hanya selama halaman ini terbuka dan aplikasi terlihat di layar.
+                                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                                LaunchedEffect(activeNidOutlet, lifecycleOwner) {
+                                    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                                        while (true) {
+                                            pesananState.refresh(activeNidOutlet)
+                                            kotlinx.coroutines.delay(PesananRealtimeState.SCREEN_POLL_INTERVAL_MS)
+                                        }
                                     }
                                 }
                                 LaunchedEffect(Unit) {
