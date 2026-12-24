@@ -129,6 +129,24 @@ class KitchenOrderModelsTest {
     }
 
     @Test
+    fun checkRequestSendsServedQuantityForPartialServing() {
+        val json = gson.toJson(
+            KitchenItemCheckRequest(isServed = false, transactionCategory = "OFFLINE", servedQuantity = 1)
+        )
+        assertEquals("""{"fserved":false,"ctransaction_category":"OFFLINE","nqty_served":1}""", json)
+    }
+
+    @Test
+    fun itemReadsSentAndServedQuantity() {
+        val item = gson.fromJson(
+            """{"nid":1,"cname":"Kopi","nqty":1,"nqty_sent":2,"nqty_served":1,"fserved":false}""",
+            KitchenOrderItem::class.java
+        )
+        assertEquals(2, item.sentQuantity)
+        assertEquals(1, item.servedQuantity)
+    }
+
+    @Test
     fun elapsedTimeBetweenServerDatesIsExact() {
         val paid = parseServerDateTimeMillis("2026-12-09 11:12:27")!!
         val now = parseServerDateTimeMillis("2026-12-09 11:23:27")!!

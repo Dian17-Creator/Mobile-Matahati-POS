@@ -2064,6 +2064,15 @@ class HomeViewModel : ViewModel() {
                             transactionSuccessMessage = "Pesanan berhasil digantung (Draft)."
                             fetchHeldOrders(nidOutlet)
                             onSuccess?.invoke()
+                        } else if (body.data.transaction?.status?.trim()?.uppercase() == "DRAFT") {
+                            // Bayar kurang dari total (DP): backend menyimpannya sebagai DRAFT dengan sisa tagihan,
+                            // jadi alurnya sama dengan digantung, bukan transaksi selesai.
+                            savedDraftDpAmount = null
+                            savedDraftPaymentDualId = null
+                            savedDraftPaymentId = null
+                            transactionSuccessMessage = "DP berhasil disimpan. Pesanan masuk ke gantungan."
+                            fetchHeldOrders(nidOutlet)
+                            onSuccess?.invoke()
                         } else {
                             val returnedTrx = body.data.transaction
                             val finalTrx = if (returnedTrx != null && returnedTrx.payment == null && selectedPayment != null) {
@@ -2481,16 +2490,9 @@ class HomeViewModel : ViewModel() {
                     val data = response.body()?.data ?: emptyList()
                     val uniqueData = data.distinctBy { it.transactionNo.ifBlank { it.id } }
                         .sortedWith(
-                            compareByDescending<TransactionModel> { 
-                                val dateStr = it.transactionDate
-                                if (dateStr.length >= 10) dateStr.substring(0, 10) else dateStr
-                            }
-                            .thenByDescending { 
-                                val fullNo = it.transactionNo.ifBlank { it.id }
-                                fullNo.split("-").firstOrNull()?.ifBlank { fullNo } ?: fullNo
-                            }
-                            .thenByDescending { it.transactionDate }
-                            .thenByDescending { it.transactionNo.ifBlank { it.id } }
+                            // Tanggal + jam terbaru dulu ("T" disamakan dengan spasi), baru nomor transaksi.
+                            compareByDescending<TransactionModel> { it.transactionDate.replace('T', ' ') }
+                                .thenByDescending { it.transactionNo.ifBlank { it.id } }
                         )
                     transactionHistory.clear()
                     transactionHistory.addAll(uniqueData)
