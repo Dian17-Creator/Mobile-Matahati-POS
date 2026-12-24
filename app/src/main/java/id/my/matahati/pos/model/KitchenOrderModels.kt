@@ -58,6 +58,10 @@ data class KitchenOrderItem(
     @SerializedName("cname") val name: String = "",
     @SerializedName("nqty") val quantity: Int = 0,
     @SerializedName("cnote") val note: String? = null,
+    /** Total porsi yang sudah dikirim ke dapur untuk item ini (0 bila server belum mengirim field ini). */
+    @SerializedName("nqty_sent") val sentQuantity: Int = 0,
+    /** Porsi yang sudah disajikan; selisihnya dengan [sentQuantity] masih harus dikerjakan dapur. */
+    @SerializedName("nqty_served") val servedQuantity: Int = 0,
     @SerializedName("fserved") val isServed: Boolean = false,
     @SerializedName("dserved_at") val servedAt: String? = null,
     @SerializedName("nid_served_by") val servedBy: Long? = null
@@ -81,7 +85,9 @@ data class KitchenOrderItem(
 /** Body POST api/pos/kitchen-orders/{id}/items/{detailId}/check */
 data class KitchenItemCheckRequest(
     @SerializedName("fserved") val isServed: Boolean,
-    @SerializedName("ctransaction_category") val transactionCategory: String
+    @SerializedName("ctransaction_category") val transactionCategory: String,
+    /** Jumlah tersaji yang dituju (sajian bertahap). Null = sajikan / batalkan seluruh porsi. */
+    @SerializedName("nqty_served") val servedQuantity: Int? = null
 )
 
 /** Body POST api/pos/kitchen-orders/{id}/send (kirim ke dapur untuk pesanan yang sudah tersimpan/dibayar). */

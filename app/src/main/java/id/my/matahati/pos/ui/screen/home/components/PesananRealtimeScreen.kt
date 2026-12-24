@@ -643,6 +643,13 @@ private fun KitchenItemRow(
                 color = textColor,
                 textDecoration = if (item.isServed) TextDecoration.LineThrough else null
             )
+            if (!item.isServed && item.sentQuantity > 1 && item.servedQuantity > 0) {
+                Text(
+                    text = "Tersaji ${item.servedQuantity} dari ${item.sentQuantity}",
+                    fontSize = 12.sp,
+                    color = ServedGreen
+                )
+            }
             item.note?.takeIf { it.isNotBlank() }?.let { note ->
                 Text(
                     text = note,

@@ -1,11 +1,15 @@
 package id.my.matahati.pos.ui.screen.home.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ConfirmationNumber
@@ -16,7 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -39,7 +46,17 @@ fun OlseraDiscountDialog(
     onVoucherSelected: (Voucher) -> Unit = {},
     onManualDiscountApplied: (String) -> Unit = {}
 ) {
-    var manualDiscount by remember { mutableStateOf(initialManualDiscount) }
+    // Nilai disimpan sebagai angka saja; tipe (Rp / %) dipilih lewat tombol. Ke luar tetap dikirim "10000" atau "10%".
+    var isPercent by remember { mutableStateOf(initialManualDiscount.trim().endsWith("%")) }
+    var manualDiscount by remember {
+        mutableStateOf(initialManualDiscount.trim().removeSuffix("%").trim())
+    }
+
+    val applyManualDiscount = {
+        val value = manualDiscount.trim()
+        onManualDiscountApplied(if (value.isNotEmpty() && isPercent) "$value%" else value)
+        onDismiss()
+    }
 
     val formatter = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID")).apply {
         maximumFractionDigits = 0
@@ -86,19 +103,42 @@ fun OlseraDiscountDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Manual Discount Input
-                OutlinedTextField(
-                    value = manualDiscount,
-                    onValueChange = { manualDiscount = it },
-                    label = { Text("Diskon Manual (Rp atau %)") },
-                    placeholder = { Text("Contoh: 10000 atau 10%") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AppPrimaryColor,
-                        unfocusedBorderColor = Color.LightGray
+                // Manual Discount Input + switch tipe (Rp | %) yang menyatu di sisi kanan kolom
+                // Tinggi baris mengikuti kolom (tidak dipatok) agar teks tidak terpotong saat font diperbesar.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                ) {
+                    OutlinedTextField(
+                        value = manualDiscount,
+                        onValueChange = { raw ->
+                            manualDiscount = if (isPercent) sanitizePercentInput(raw) else raw.filter { it.isDigit() }
+                        },
+                        label = { Text("Diskon Manual", maxLines = 1) },
+                        placeholder = { Text(if (isPercent) "Contoh: 10" else "Contoh: 10000", maxLines = 1) },
+                        // Enter di keyboard = selesai (sama seperti tombol SIMPAN), bukan baris baru.
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (isPercent) KeyboardType.Decimal else KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { applyManualDiscount() }),
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AppPrimaryColor,
+                            unfocusedBorderColor = Color.LightGray
+                        )
                     )
-                )
+
+                    DiscountTypeToggle(isPercent = isPercent) { selectPercent ->
+                        if (selectPercent != isPercent) {
+                            isPercent = selectPercent
+                            manualDiscount = ""
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -302,10 +342,7 @@ fun OlseraDiscountDialog(
 
                 // Full-width SIMPAN Button
                 Button(
-                    onClick = {
-                        onManualDiscountApplied(manualDiscount)
-                        onDismiss()
-                    },
+                    onClick = applyManualDiscount,
                     colors = ButtonDefaults.buttonColors(containerColor = AppPrimaryColor),
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
@@ -316,5 +353,58 @@ fun OlseraDiscountDialog(
                 }
             }
         }
+    }
+}
+
+/**
+ * Switch tipe diskon manual (Rp | %) yang menyatu dengan kolom angka di sebelah kirinya.
+ * Sejajar dengan garis tepi kolom dan digeser 1dp ke kiri agar garisnya menyatu.
+ * [onSelect] menerima true bila % dipilih.
+ */
+@Composable
+private fun DiscountTypeToggle(isPercent: Boolean, onSelect: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)
+    // OutlinedTextField berlabel menyisakan ruang setengah tinggi label (8sp) di atas garis tepinya.
+    val labelInset = with(LocalDensity.current) { 8.sp.toDp() }
+    Row(
+        modifier = Modifier
+            .offset(x = (-1).dp)
+            .padding(top = labelInset)
+            .fillMaxHeight()
+            .clip(shape)
+            .border(1.dp, Color.LightGray, shape)
+    ) {
+        DiscountTypeSegment(label = "Rp", selected = !isPercent) { onSelect(false) }
+        DiscountTypeSegment(label = "%", selected = isPercent) { onSelect(true) }
+    }
+}
+
+@Composable
+private fun DiscountTypeSegment(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .background(if (selected) AppPrimaryColor else Color(0xFFF1F5F9))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) Color.White else Color.DarkGray
+        )
+    }
+}
+
+/** Persen: hanya angka dan satu pemisah desimal; koma diganti titik agar terbaca parser. */
+private fun sanitizePercentInput(raw: String): String {
+    val normalized = raw.replace(',', '.').filter { it.isDigit() || it == '.' }
+    val firstDot = normalized.indexOf('.')
+    return if (firstDot < 0) {
+        normalized
+    } else {
+        normalized.substring(0, firstDot + 1) + normalized.substring(firstDot + 1).replace(".", "")
     }
 }
