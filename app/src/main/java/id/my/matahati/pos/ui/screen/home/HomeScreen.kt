@@ -161,7 +161,10 @@ fun HomeScreen(
     // sama persis, harus memakai client_request_id baru agar tidak dianggap pengulangan oleh backend.
     LaunchedEffect(Unit) {
         snapshotFlow { cartItems.isEmpty() }.collect { isEmpty ->
-            if (isEmpty) viewModel.clearClientRequestId()
+            if (isEmpty) {
+                viewModel.clearClientRequestId()
+                viewModel.clearPendingHold()
+            }
         }
     }
 
@@ -2826,6 +2829,7 @@ fun HomeScreen(
                 }
                 selectedVoucher = null
                 viewModel.currentDraftId = heldOrder.id
+                viewModel.clearPendingHold()
                 viewModel.shippingCost = heldOrder.shippingCost?.toDoubleOrNull() ?: 0.0
                 viewModel.shippingCourier = heldOrder.courier ?: ""
                 viewModel.savedDraftDpAmount = heldOrder.dpAmount.takeIf { it > 0 }
@@ -3445,7 +3449,13 @@ fun HomeScreen(
                         showAddCustomerPanel = false
                     },
                     onSubmit = { req ->
-                        viewModel.createNewCustomer(req, activeNidOutlet) { newCustomer ->
+                        viewModel.createNewCustomer(
+                            request = req,
+                            nidOutlet = activeNidOutlet,
+                            onError = { message ->
+                                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        ) { newCustomer ->
                             selectedCustomer = newCustomer
                             viewModel.resetRegions()
                             showAddCustomerPanel = false
@@ -3516,7 +3526,14 @@ fun HomeScreen(
                     },
                     onSubmit = { req ->
                         customerToEdit?.let { target ->
-                            viewModel.updateCustomer(target.id, req, activeNidOutlet) { updatedCustomer ->
+                            viewModel.updateCustomer(
+                                id = target.id,
+                                request = req,
+                                nidOutlet = activeNidOutlet,
+                                onError = { message ->
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            ) { updatedCustomer ->
                                 if (selectedCustomer?.id == updatedCustomer.id) {
                                     selectedCustomer = updatedCustomer
                                 }
