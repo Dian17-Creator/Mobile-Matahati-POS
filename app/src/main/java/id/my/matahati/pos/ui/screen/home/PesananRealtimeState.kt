@@ -121,56 +121,36 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
 
     /**
      * Centang / batalkan centang item. Langsung berubah di layar, dikembalikan bila server menolak.
-     * Item dengan lebih dari satu porsi disajikan satu per satu: tiap centang di tab Pesanan menyajikan satu porsi
-     * (angka sisa berkurang), tiap centang di Riwayat membatalkan satu porsi.
+     * Satu centang berlaku untuk semua porsi item: di tab Pesanan menyajikan semuanya,
+     * di Riwayat membatalkan semuanya.
      */
     fun toggleItem(order: KitchenOrder, item: KitchenOrderItem) {
-        if (item.sentQuantity > 1) {
-            changeServedQuantity(order, item, if (item.isServed) -1 else 1)
-            return
-        }
         val targetServed = !item.isServed
-        submitServed(order, item, optimisticServed = targetServed, requestServed = targetServed, servedQuantity = null)
-    }
-
-    /**
-     * Sajikan / batalkan sebagian porsi item yang punya lebih dari satu porsi.
-     * [delta] = +1 menyajikan satu porsi lagi, -1 membatalkan satu porsi. Tampilan menunggu respons server
-     * karena item bisa berpindah antara tab Pesanan dan Riwayat.
-     */
-    private fun changeServedQuantity(order: KitchenOrder, item: KitchenOrderItem, delta: Int) {
-        val sent = item.sentQuantity
-        if (sent <= 1) return
-
-        val target = (item.servedQuantity + delta).coerceIn(0, sent)
-        if (target == item.servedQuantity) return
-
+        val targetQuantity = if (targetServed) item.sentQuantity else 0
         submitServed(
             order,
             item,
-            optimisticServed = item.isServed,
-            requestServed = target >= sent,
-            servedQuantity = target
+            targetServed = targetServed,
+            servedQuantity = targetQuantity.takeIf { item.sentQuantity > 1 }
         )
     }
 
     private fun submitServed(
         order: KitchenOrder,
         item: KitchenOrderItem,
-        optimisticServed: Boolean,
-        requestServed: Boolean,
+        targetServed: Boolean,
         servedQuantity: Int?
     ) {
         val key = itemKey(order.id, item.id)
         if (pendingItems.containsKey(key)) return
 
-        if (!requestServed && order.status == STATUS_COMPLETED && !order.canReopen) {
+        if (!targetServed &&order.status == STATUS_COMPLETED && !order.canReopen) {
             _messages.tryEmit("Pesanan ini sudah ditutup dan tidak bisa dibuka kembali.")
             return
         }
 
         mutationVersion++
-        pendingItems[key] = optimisticServed
+        pendingItems[key] = targetServed
         replaceOrder(applyPendingItems(order), item.id)
 
         scope.launch {
@@ -183,7 +163,7 @@ class PesananRealtimeState(private val scope: CoroutineScope) {
                     transactionId = order.id,
                     detailId = item.id,
                     request = KitchenItemCheckRequest(
-                        isServed = requestServed,
+                        isServed = targetServed,
                         transactionCategory = order.transactionCategory,
                         servedQuantity = servedQuantity
                     )

@@ -72,29 +72,12 @@ fun AddCustomerPanel(
         }
     }
 
-    // Compute display customer types with fallback if API is empty
-    val displayCustomerTypes = remember(customerTypes) {
-        if (customerTypes.isNotEmpty()) {
-            customerTypes
-        } else {
-            listOf(
-                CustomerTypeDto(1, "Guest"),
-                CustomerTypeDto(2, "Member"),
-                CustomerTypeDto(3, "VIP"),
-                CustomerTypeDto(4, "Regular")
-            )
-        }
-    }
-
-    var selectedCustomerType by remember(customerToEdit, displayCustomerTypes) {
-        mutableStateOf<CustomerTypeDto?>(
-            if (customerToEdit != null) {
-                displayCustomerTypes.find {
-                    it.nid == customerToEdit.nidType || it.cname.equals(customerToEdit.customerType, ignoreCase = true)
-                } ?: CustomerTypeDto(customerToEdit.nidType ?: 1, customerToEdit.customerType)
-            } else {
-                displayCustomerTypes.find { it.cname.equals("Guest", ignoreCase = true) }
-                    ?: displayCustomerTypes.firstOrNull()
+    var selectedCustomerType by remember(customerToEdit, customerTypes) {
+        mutableStateOf(
+            customerToEdit?.let { customer ->
+                customerTypes.find {
+                    it.nid == customer.nidType || it.cname.equals(customer.customerType, ignoreCase = true)
+                } ?: customer.nidType?.let { CustomerTypeDto(it, customer.customerType) }
             }
         )
     }
@@ -106,7 +89,7 @@ fun AddCustomerPanel(
             when {
                 customerToEdit?.gender.equals("MALE", ignoreCase = true) -> "Laki-laki"
                 customerToEdit?.gender.equals("FEMALE", ignoreCase = true) -> "Perempuan"
-                else -> customerToEdit?.gender?.ifEmpty { "Gender" } ?: "Gender"
+                else -> customerToEdit?.gender ?: ""
             }
         )
     }
@@ -117,10 +100,9 @@ fun AddCustomerPanel(
     var phoneCode by remember(customerToEdit) { mutableStateOf(initialPhone.first) }
     var phoneLocal by remember(customerToEdit) { mutableStateOf(initialPhone.second) }
     val phoneInput = if (phoneLocal.isBlank()) "" else phoneCode + phoneLocal
+    // Kosong = belum diisi. 1900-01-01 adalah nilai bawaan lama, dianggap belum diisi juga.
     var birthDateInput by remember(customerToEdit) {
-        mutableStateOf(
-            customerToEdit?.birthDate?.ifEmpty { "01 Jan 1900" } ?: "01 Jan 1900"
-        )
+        mutableStateOf(customerToEdit?.birthDate?.takeUnless { it.startsWith("1900-01-01") } ?: "")
     }
     var notesInput by remember(customerToEdit) { mutableStateOf(customerToEdit?.notes ?: "") }
 
@@ -250,7 +232,7 @@ fun AddCustomerPanel(
     if (showCustomerTypeDialog) {
         SelectionOptionDialog(
             title = "Pilih Tipe Pelanggan",
-            items = displayCustomerTypes,
+            items = customerTypes,
             itemLabel = { it.cname },
             onItemSelected = { selectedCustomerType = it },
             onDismissRequest = { showCustomerTypeDialog = false }
@@ -393,7 +375,8 @@ fun AddCustomerPanel(
                     // Tipe Pelanggan (Boxed Button)
                     CustomDropdownField(
                         label = "Tipe Pelanggan",
-                        value = selectedCustomerType?.cname ?: "Guest",
+                        value = selectedCustomerType?.cname ?: "Pilih Tipe",
+                        isPlaceholder = selectedCustomerType == null,
                         onClick = { showCustomerTypeDialog = true }
                     )
 
@@ -407,7 +390,8 @@ fun AddCustomerPanel(
                     // Gender (Boxed Button)
                     CustomDropdownField(
                         label = "Gender",
-                        value = genderInput,
+                        value = genderInput.ifEmpty { "Pilih Gender" },
+                        isPlaceholder = genderInput.isEmpty(),
                         onClick = { showGenderDialog = true }
                     )
 
@@ -446,7 +430,8 @@ fun AddCustomerPanel(
                     // Tanggal Lahir (Boxed Button Date Picker)
                     CustomDropdownField(
                         label = "Tanggal Lahir",
-                        value = birthDateInput,
+                        value = birthDateInput.ifEmpty { "Pilih tanggal" },
+                        isPlaceholder = birthDateInput.isEmpty(),
                         onClick = { showDatePicker = true }
                     )
 
@@ -561,7 +546,6 @@ fun AddCustomerPanel(
                         val genderValue = when (genderInput) {
                             "Laki-laki" -> "MALE"
                             "Perempuan" -> "FEMALE"
-                            "Gender" -> null
                             else -> genderInput.ifEmpty { null }
                         }
                         val req = CreateCustomerRequest(
@@ -895,6 +879,7 @@ private fun CustomDropdownField(
     value: String,
     enabled: Boolean = true,
     isLoading: Boolean = false,
+    isPlaceholder: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
@@ -934,7 +919,7 @@ private fun CustomDropdownField(
                     text = value.ifEmpty { label },
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (enabled) PanelBlueHeader else Color.Gray,
+                    color = if (enabled && !isPlaceholder) PanelBlueHeader else Color.Gray,
                     modifier = Modifier.align(Alignment.Center)
                 )
             }

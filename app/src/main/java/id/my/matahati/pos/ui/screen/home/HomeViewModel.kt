@@ -142,6 +142,16 @@ class HomeViewModel : ViewModel() {
         pendingClientRequestFingerprint = null
     }
 
+    /** Gantung pesanan yang belum jelas berhasil atau tidak; berlaku untuk keranjang yang sedang aktif saja. */
+    private var pendingHold: PendingHold? = null
+    /** Semua draft yang pernah diterima dari server, pembanding untuk mengenali draft yang benar-benar baru. */
+    private val seenDraftIds = mutableSetOf<String>()
+
+    /** Dipanggil saat keranjang dikosongkan atau diganti pesanan lain. */
+    fun clearPendingHold() {
+        pendingHold = null
+    }
+
     fun clearLoyaltyState() {
         loyaltyFetchJob?.cancel()
         loyaltyBalance = null
@@ -565,6 +575,7 @@ class HomeViewModel : ViewModel() {
                         .sortedByDescending { it.transactionDate }
                     heldOrders.clear()
                     heldOrders.addAll(drafts)
+                    seenDraftIds.addAll(drafts.map { it.id })
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -1564,6 +1575,7 @@ class HomeViewModel : ViewModel() {
     fun createNewCustomer(
         request: id.my.matahati.pos.model.CreateCustomerRequest,
         nidOutlet: String? = null,
+        onError: (String) -> Unit,
         onSuccess: (id.my.matahati.pos.model.Customer) -> Unit
     ) {
         viewModelScope.launch {
@@ -1575,71 +1587,20 @@ class HomeViewModel : ViewModel() {
                     request
                 }
                 val response = RetrofitClient.apiService.createCustomer(payload)
-                if (response.isSuccessful && response.body()?.success == true) {
-                    val dto = response.body()?.data
-                    val newCustomer = dto?.toCustomer() ?: id.my.matahati.pos.model.Customer(
-                        id = System.currentTimeMillis().toString(),
-                        name = request.name,
-                        phone = request.phone ?: "",
-                        email = request.email ?: "",
-                        address = request.address ?: "",
-                        customerType = request.customerType ?: "Guest",
-                        gender = request.gender ?: "",
-                        membershipNo = request.membershipNo ?: "",
-                        birthDate = request.birthDate ?: "",
-                        notes = request.notes ?: "",
-                        postalCode = request.postalCode ?: "",
-                        country = request.country ?: "Indonesia",
-                        province = request.province ?: "",
-                        city = request.city ?: "",
-                        district = request.district ?: ""
-                    )
+                val dto = response.body()?.takeIf { response.isSuccessful && it.success }?.data
+                if (dto != null) {
+                    val newCustomer = dto.toCustomer()
                     // Server memakai ulang pelanggan bila nomor HP sudah terdaftar: jangan tampil dobel di daftar.
                     customers.removeAll { it.id == newCustomer.id }
                     customers.add(0, newCustomer)
                     onSuccess(newCustomer)
                 } else {
-                    val newCustomer = id.my.matahati.pos.model.Customer(
-                        id = System.currentTimeMillis().toString(),
-                        name = request.name,
-                        phone = request.phone ?: "",
-                        email = request.email ?: "",
-                        address = request.address ?: "",
-                        customerType = request.customerType ?: "Guest",
-                        gender = request.gender ?: "",
-                        membershipNo = request.membershipNo ?: "",
-                        birthDate = request.birthDate ?: "",
-                        notes = request.notes ?: "",
-                        postalCode = request.postalCode ?: "",
-                        country = request.country ?: "Indonesia",
-                        province = request.province ?: "",
-                        city = request.city ?: "",
-                        district = request.district ?: ""
-                    )
-                    customers.add(0, newCustomer)
-                    onSuccess(newCustomer)
+                    onError(customerSaveErrorMessage(response))
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("HomeViewModel", "Error createNewCustomer: ${e.message}", e)
-                val newCustomer = id.my.matahati.pos.model.Customer(
-                    id = System.currentTimeMillis().toString(),
-                    name = request.name,
-                    phone = request.phone ?: "",
-                    email = request.email ?: "",
-                    address = request.address ?: "",
-                    customerType = request.customerType ?: "Guest",
-                    gender = request.gender ?: "",
-                    membershipNo = request.membershipNo ?: "",
-                    birthDate = request.birthDate ?: "",
-                    notes = request.notes ?: "",
-                    postalCode = request.postalCode ?: "",
-                    country = request.country ?: "Indonesia",
-                    province = request.province ?: "",
-                    city = request.city ?: "",
-                    district = request.district ?: ""
-                )
-                customers.add(0, newCustomer)
-                onSuccess(newCustomer)
+                onError("Pelanggan belum tersimpan. Periksa koneksi internet lalu coba lagi.")
             } finally {
                 isSubmitting = false
             }
@@ -1650,6 +1611,7 @@ class HomeViewModel : ViewModel() {
         id: String,
         request: id.my.matahati.pos.model.CreateCustomerRequest,
         nidOutlet: String? = null,
+        onError: (String) -> Unit,
         onSuccess: (id.my.matahati.pos.model.Customer) -> Unit
     ) {
         viewModelScope.launch {
@@ -1661,61 +1623,40 @@ class HomeViewModel : ViewModel() {
                     request
                 }
                 val response = RetrofitClient.apiService.updateCustomer(id, payload)
-                val dto = response.body()?.data
-                val updatedCustomer = dto?.toCustomer() ?: Customer(
-                    id = id,
-                    nidType = request.nidType,
-                    name = request.name,
-                    phone = request.phone ?: "",
-                    email = request.email ?: "",
-                    address = request.address ?: "",
-                    customerType = request.customerType ?: "Guest",
-                    gender = request.gender ?: "",
-                    membershipNo = request.membershipNo ?: "",
-                    birthDate = request.birthDate ?: "",
-                    notes = request.notes ?: "",
-                    postalCode = request.postalCode ?: "",
-                    country = request.country ?: "Indonesia",
-                    province = request.province ?: "",
-                    city = request.city ?: "",
-                    district = request.district ?: ""
-                )
-                val index = customers.indexOfFirst { it.id == id }
-                if (index >= 0) {
-                    customers[index] = updatedCustomer
+                val dto = response.body()?.takeIf { response.isSuccessful && it.success }?.data
+                if (dto != null) {
+                    val updatedCustomer = dto.toCustomer()
+                    val index = customers.indexOfFirst { it.id == id }
+                    if (index >= 0) {
+                        customers[index] = updatedCustomer
+                    } else {
+                        customers.add(0, updatedCustomer)
+                    }
+                    onSuccess(updatedCustomer)
                 } else {
-                    customers.add(0, updatedCustomer)
+                    onError(customerSaveErrorMessage(response))
                 }
-                onSuccess(updatedCustomer)
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("HomeViewModel", "Error updateCustomer: ${e.message}", e)
-                val updatedCustomer = Customer(
-                    id = id,
-                    nidType = request.nidType,
-                    name = request.name,
-                    phone = request.phone ?: "",
-                    email = request.email ?: "",
-                    address = request.address ?: "",
-                    customerType = request.customerType ?: "Guest",
-                    gender = request.gender ?: "",
-                    membershipNo = request.membershipNo ?: "",
-                    birthDate = request.birthDate ?: "",
-                    notes = request.notes ?: "",
-                    postalCode = request.postalCode ?: "",
-                    country = request.country ?: "Indonesia",
-                    province = request.province ?: "",
-                    city = request.city ?: "",
-                    district = request.district ?: ""
-                )
-                val index = customers.indexOfFirst { it.id == id }
-                if (index >= 0) {
-                    customers[index] = updatedCustomer
-                }
-                onSuccess(updatedCustomer)
+                onError("Perubahan belum tersimpan. Periksa koneksi internet lalu coba lagi.")
             } finally {
                 isSubmitting = false
             }
         }
+    }
+
+    /** Ambil pesan validasi pertama dari respons gagal server, atau kode HTTP bila tidak ada. */
+    private fun customerSaveErrorMessage(response: retrofit2.Response<*>): String {
+        val detail = try {
+            val json = org.json.JSONObject(response.errorBody()?.string().orEmpty())
+            val errors = json.optJSONObject("errors")
+            val firstField = errors?.keys()?.asSequence()?.firstOrNull()
+            firstField?.let { errors.optJSONArray(it)?.optString(0) } ?: json.optString("message")
+        } catch (_: Exception) {
+            ""
+        }
+        return "Pelanggan gagal disimpan: ${detail.ifBlank { "kode ${response.code()}" }}"
     }
 
     fun isOnlineOrDeliveryOrderType(orderType: String): Boolean {
@@ -2039,13 +1980,51 @@ class HomeViewModel : ViewModel() {
         )
         val request = baseRequest.copy(clientRequestId = clientRequestIdFor(baseRequest))
 
+        val draftIdsBeforeSend = seenDraftIds.toSet()
+
         viewModelScope.launch {
+            var outgoing = request
+            // Dipanggil bila hasil kiriman tidak diketahui: catat agar percobaan berikutnya mengecek server dulu.
+            fun rememberUncertainHold() {
+                if (status != "DRAFT" || outgoing.nid != null || outgoing.details.isEmpty()) return
+                val previous = pendingHold ?: PendingHold(draftIdsBeforeSend, emptyList())
+                pendingHold = previous.copy(attempts = previous.attempts + outgoing)
+            }
             try {
-                val response = RetrofitClient.apiService.submitTransaction(request)
+                val pending = pendingHold
+                if (status == "DRAFT" && request.nid == null && pending != null) {
+                    val check = RetrofitClient.apiService.getTransactions(
+                        outletId = parsedOutlet.toString(),
+                        status = "DRAFT"
+                    )
+                    if (!check.isSuccessful || check.body()?.success != true) {
+                        transactionError = "Belum bisa mengecek pesanan yang tadi gagal disimpan. Coba lagi sebentar."
+                        return@launch
+                    }
+                    val matches = pending.findMatches(check.body()?.data.orEmpty())
+                    if (matches.size > 1) {
+                        pendingHold = null
+                        fetchHeldOrders(nidOutlet)
+                        showHeldOrdersDialog = true
+                        transactionError = "Ada ${matches.size} draft yang sama dengan pesanan ini. " +
+                            "Periksa daftar Pesanan Menggantung sebelum menggantung lagi."
+                        return@launch
+                    }
+                    matches.firstOrNull()?.let { saved ->
+                        // Kiriman tadi ternyata sudah tersimpan: perbarui draft itu, jangan buat baru.
+                        currentDraftId = saved.id
+                        pendingHold = null
+                        val update = baseRequest.copy(nid = saved.id.toIntOrNull())
+                        outgoing = update.copy(clientRequestId = clientRequestIdFor(update))
+                    }
+                }
+
+                val response = RetrofitClient.apiService.submitTransaction(outgoing)
                 if (response.isSuccessful) {
                     val body = response.body()
                     if (body?.success == true && body.data != null) {
                         clearClientRequestId()
+                        pendingHold = null
                         val previousDraftId = currentDraftId
                         if (previousDraftId != null) {
                             currentDraftId = null
@@ -2110,11 +2089,16 @@ class HomeViewModel : ViewModel() {
                         // Saldo atau reward bisa berubah di server; muat ulang agar pilihan kasir tetap valid.
                         fetchLoyaltyRewards(parsedOutlet.toString(), selectedCustomer?.id)
                     }
+                    if (response.code() >= 500) rememberUncertainHold()
                     transactionError = parsedError
                 }
             } catch (e: Exception) {
-                transactionError = "Koneksi gagal: ${e.localizedMessage}. Transaksi mungkin sudah tercatat; " +
-                    "tekan Bayar sekali lagi untuk memastikan (tidak akan tercatat ganda)."
+                rememberUncertainHold()
+                transactionError = "Koneksi gagal: ${e.localizedMessage}. " + if (status == "DRAFT") {
+                    "Pesanan mungkin sudah tersimpan. Coba gantung lagi; aplikasi akan mengecek dulu agar tidak ganda."
+                } else {
+                    "Transaksi mungkin sudah tercatat. Cek Riwayat Transaksi dulu sebelum mengulang."
+                }
             } finally {
                 isSubmitting = false
             }
