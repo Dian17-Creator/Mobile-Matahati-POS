@@ -9,7 +9,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.NewInstanceFactory.Companion.instance
 import androidx.lifecycle.viewModelScope
-import id.my.matahati.pos.data.DummyData
 import id.my.matahati.pos.data.remote.RetrofitClient
 import id.my.matahati.pos.data.remote.RegionRetrofitClient
 import id.my.matahati.pos.data.remote.Province
@@ -27,7 +26,10 @@ import id.my.matahati.pos.model.TransactionData
 import id.my.matahati.pos.model.TransactionModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+private const val LOAD_FAILED_MESSAGE = "Data belum termuat lengkap. Periksa WiFi lalu tekan Muat Ulang."
 
 class HomeViewModel : ViewModel() {
     val categories = mutableStateListOf<Category>()
@@ -612,6 +614,13 @@ class HomeViewModel : ViewModel() {
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
+    private var fetchDataJob: kotlinx.coroutines.Job? = null
+    private var loadedOutletId: String? = null
+
+    fun clearErrorMessage() {
+        errorMessage = null
+    }
+
     init {
         // Data loading is handled by LaunchedEffect(nidOutlet) in HomeScreen with proper outletId
     }
@@ -941,17 +950,30 @@ class HomeViewModel : ViewModel() {
     }
 
     fun fetchData(nidOutlet: String? = null, customerId: String? = null) {
-        products.clear()
-        viewModelScope.launch {
+        fetchDataJob?.cancel()
+        // Data outlet lain tidak boleh tersisa. Untuk outlet yang sama, data terakhir dipertahankan bila gagal.
+        if (loadedOutletId != nidOutlet) {
+            loadedOutletId = nidOutlet
+            categories.clear()
+            products.clear()
+            customers.clear()
+        }
+        fetchDataJob = viewModelScope.launch {
             isLoading = true
             errorMessage = null
             try {
                 val outletIdInt = nidOutlet?.toIntOrNull()
                 loadTaxSettings(outletIdInt)
                 loadPassKeySettings(outletIdInt)
+                fetchRestoTables(nidOutlet)
+                fetchVouchers(outletIdInt)
+                fetchPaymentMethods(outletIdInt)
 
                 // Fetch Categories
                 val catResponse = RetrofitClient.apiService.getCategories(outletId = outletIdInt)
+                if (!catResponse.isSuccessful || catResponse.body()?.success != true) {
+                    errorMessage = LOAD_FAILED_MESSAGE
+                }
                 if (catResponse.isSuccessful && catResponse.body()?.success == true) {
                     val dtos = catResponse.body()?.data ?: emptyList()
                     val fetchedCategories = mutableListOf<Category>(
@@ -965,6 +987,9 @@ class HomeViewModel : ViewModel() {
 
                 // Fetch Products per Outlet
                 val prodResponse = RetrofitClient.apiService.getProducts(outletId = nidOutlet, customerId = customerId)
+                if (!prodResponse.isSuccessful || prodResponse.body()?.success != true) {
+                    errorMessage = LOAD_FAILED_MESSAGE
+                }
                 if (prodResponse.isSuccessful && prodResponse.body()?.success == true) {
                     val dtos = prodResponse.body()?.data ?: emptyList()
                     val fetchedProducts = dtos.map { it.toProduct(categories) }
@@ -975,15 +1000,15 @@ class HomeViewModel : ViewModel() {
 
                 // Fetch Customers
                 val custResponse = RetrofitClient.apiService.getCustomers(outletId = outletIdInt)
+                if (!custResponse.isSuccessful || custResponse.body()?.success != true) {
+                    errorMessage = LOAD_FAILED_MESSAGE
+                }
                 if (custResponse.isSuccessful && custResponse.body()?.success == true) {
                     val dtos = custResponse.body()?.data ?: emptyList()
                     val fetchedCustomers = dtos.map { it.toCustomer() }
                     customers.clear()
                     customers.addAll(fetchedCustomers)
                 }
-
-                // Fetch Resto Tables
-                fetchRestoTables(nidOutlet)
 
                 // Fetch Customer Types
                 try {
@@ -996,29 +1021,14 @@ class HomeViewModel : ViewModel() {
                 } catch (e: Exception) {
                     Log.e("HomeViewModel", "Gagal memuat customer types: ${e.message}")
                 }
-
-                // Fetch Vouchers
-                fetchVouchers(outletIdInt)
-
-                // Fetch Payment Methods
-                fetchPaymentMethods(outletIdInt)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                errorMessage = "Gagal memuat data dari server: ${e.localizedMessage}"
-                // Fallback to dummy data if network fails so POS is still usable
-                if (categories.isEmpty()) {
-                    categories.clear()
-                    categories.addAll(DummyData.categories)
-                }
-                if (products.isEmpty()) {
-                    products.clear()
-                    products.addAll(DummyData.products)
-                }
-                if (customers.isEmpty()) {
-                    customers.clear()
-                    customers.add(Customer(id = "1", name = "A.N DITO", phone = "", email = "", address = ""))
-                }
+                Log.e("HomeViewModel", "Gagal memuat data: ${e.message}", e)
+                errorMessage = LOAD_FAILED_MESSAGE
             } finally {
-                isLoading = false
+                // Job yang dibatalkan tidak boleh mematikan loading milik job penggantinya.
+                if (isActive) isLoading = false
             }
         }
     }

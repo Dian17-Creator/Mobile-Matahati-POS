@@ -25,6 +25,7 @@ import id.my.matahati.pos.model.PrinterRole
 import id.my.matahati.pos.model.PrinterType
 import id.my.matahati.pos.model.ShiftResponse
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -43,6 +44,13 @@ class ShiftViewModel : ViewModel() {
     var isCurrentShiftLoading by mutableStateOf(false)
         private set
 
+    /** True bila status shift tidak bisa dicek; beda dengan "belum membuka shift". */
+    var shiftCheckFailed by mutableStateOf(false)
+        private set
+
+    private var shiftCheckJob: kotlinx.coroutines.Job? = null
+    private var shiftCheckKey: String? = null
+
     var isHistoryLoading by mutableStateOf(false)
         private set
 
@@ -59,29 +67,34 @@ class ShiftViewModel : ViewModel() {
         }
         val targetUserId = userId ?: activeUserId
         val parsedOutlet = outletId?.toIntOrNull() ?: 1
+        shiftCheckJob?.cancel()
+        // Shift milik outlet atau operator lain tidak boleh tersisa bila pengecekan gagal.
+        val key = "$parsedOutlet:$targetUserId"
+        if (shiftCheckKey != key) {
+            shiftCheckKey = key
+            currentShift = null
+            shiftCheckFailed = false
+        }
         isCurrentShiftLoading = true
-        viewModelScope.launch {
+        shiftCheckJob = viewModelScope.launch {
             try {
                 val response = RetrofitClient.apiService.getCurrentShift(parsedOutlet, category = null, userId = targetUserId)
-                if (response.isSuccessful) {
-                    val body = response.body()
-                    if (body?.success == true && body.data != null && body.data.status.uppercase() == "OPEN") {
-                        currentShift = body.data
-                        onResult?.invoke(true)
-                    } else {
-                        currentShift = null
-                        onResult?.invoke(false)
-                    }
+                val body = response.body()
+                if (response.isSuccessful && body?.success == true) {
+                    currentShift = body.data?.takeIf { it.status.uppercase() == "OPEN" }
+                    shiftCheckFailed = false
+                    onResult?.invoke(currentShift != null)
                 } else {
-                    currentShift = null
-                    onResult?.invoke(false)
+                    Log.e("ShiftViewModel", "Gagal checkCurrentShift: HTTP ${response.code()}")
+                    shiftCheckFailed = true
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("ShiftViewModel", "Error checkCurrentShift: ${e.message}", e)
-                currentShift = null
-                onResult?.invoke(false)
+                shiftCheckFailed = true
             } finally {
-                isCurrentShiftLoading = false
+                if (isActive) isCurrentShiftLoading = false
             }
         }
     }
@@ -108,6 +121,7 @@ class ShiftViewModel : ViewModel() {
                 val response = RetrofitClient.apiService.openShift(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = response.body()?.data
+                    shiftCheckFailed = false
                     successMessage = "Shift berhasil dibuka."
                     onSuccess?.invoke()
                 } else {
@@ -143,6 +157,7 @@ class ShiftViewModel : ViewModel() {
                 val response = RetrofitClient.apiService.cashIn(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = response.body()?.data
+                    shiftCheckFailed = false
                     successMessage = "Kas Masuk berhasil dicatat."
                     checkCurrentShift(outletId, userId = targetUserId)
                     onSuccess?.invoke()
@@ -175,6 +190,7 @@ class ShiftViewModel : ViewModel() {
                 val response = RetrofitClient.apiService.cashOut(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = response.body()?.data
+                    shiftCheckFailed = false
                     successMessage = "Kas Keluar berhasil dicatat."
                     checkCurrentShift(outletId, userId = targetUserId)
                     onSuccess?.invoke()
@@ -212,6 +228,7 @@ class ShiftViewModel : ViewModel() {
                 val response = RetrofitClient.apiService.closeShift(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = null
+                    shiftCheckFailed = false
                     successMessage = "Shift berhasil ditutup."
                     fetchShiftHistory(outletId, userId = targetUserId)
                     onSuccess?.invoke()

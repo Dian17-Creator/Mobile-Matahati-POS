@@ -10,6 +10,7 @@ import id.my.matahati.pos.data.printer.BluetoothPrinterManager
 import id.my.matahati.pos.data.printer.EscPosFormatter
 import id.my.matahati.pos.data.printer.PrinterConnectionManager
 import id.my.matahati.pos.data.remote.RetrofitClient
+import id.my.matahati.pos.data.remote.toUserMessage
 import id.my.matahati.pos.data.repository.PrinterRepository
 import id.my.matahati.pos.model.LocalPrinter
 import id.my.matahati.pos.model.PrinterRole
@@ -100,8 +101,10 @@ class ProductSalesSummaryViewModel : ViewModel() {
                         category = category
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                errorMessage = "Terjadi kesalahan jaringan: ${e.localizedMessage}"
+                errorMessage = e.toUserMessage()
             } finally {
                 isLoading = false
             }
