@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import id.my.matahati.pos.data.printer.EscPosFormatter
 import id.my.matahati.pos.data.printer.PrinterConnectionManager
 import id.my.matahati.pos.data.remote.RetrofitClient
+import id.my.matahati.pos.data.remote.toUserMessage
 import id.my.matahati.pos.data.repository.PrinterRepository
 import id.my.matahati.pos.model.LocalPrinter
 import id.my.matahati.pos.model.PrinterRole
@@ -82,8 +83,10 @@ class SalesClosureReportViewModel : ViewModel() {
                     errorMessage = response.body()?.message ?: "Gagal mengambil data penutupan penjualan harian"
                     dailyClosureData = DailySalesClosureData(dateApi = apiDate)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                errorMessage = "Terjadi kesalahan jaringan: ${e.localizedMessage}"
+                errorMessage = e.toUserMessage()
                 dailyClosureData = DailySalesClosureData(dateApi = apiDate)
             } finally {
                 isLoading = false

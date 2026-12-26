@@ -245,6 +245,21 @@ fun ShiftScreen(
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = OlseraBlueHeader)
                         }
+                    } else if (currentShift == null && shiftViewModel.shiftCheckFailed) {
+                        // Status tidak diketahui: jangan tawarkan "Mulai Shift"
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text("Gagal mengecek status shift. Periksa WiFi lalu coba lagi.")
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = {
+                                    shiftViewModel.checkCurrentShift(nidOutlet, context = context, userId = activeUserId)
+                                }
+                            ) { Text("Coba Lagi") }
+                        }
                     } else if (currentShift == null) {
                         // NO ACTIVE SHIFT: Show "Mulai Shift" UI
                         StartShiftContent(

@@ -269,7 +269,10 @@ fun HomeScreen(
     val triggerCheckout: () -> Unit = {
         val isReservation = orderType.uppercase() == "RESERVATION" || orderType.uppercase() == "RESERVASI"
         if (cartItems.isNotEmpty() || isReservation) {
-            if (shiftViewModel.currentShift == null) {
+            if (shiftViewModel.currentShift == null && shiftViewModel.shiftCheckFailed) {
+                validationWarningMessage = "Status shift belum bisa dicek. Periksa WiFi, tunggu sebentar, lalu coba lagi."
+                shiftViewModel.checkCurrentShift(activeNidOutlet, context = context)
+            } else if (shiftViewModel.currentShift == null) {
                 validationWarningMessage = "Kasir belum memulai shift. Silakan buka shift terlebih dahulu di menu Shift."
             } else {
                 val prefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
@@ -1131,6 +1134,27 @@ fun HomeScreen(
                             }
                             else -> {
                                 // Default POS Screen
+                                viewModel.errorMessage?.let { loadError ->
+                                    androidx.compose.material3.AlertDialog(
+                                        onDismissRequest = { viewModel.clearErrorMessage() },
+                                        title = { androidx.compose.material3.Text("Gagal Memuat Data") },
+                                        text = { androidx.compose.material3.Text(loadError) },
+                                        confirmButton = {
+                                            androidx.compose.material3.TextButton(
+                                                onClick = {
+                                                    viewModel.clearErrorMessage()
+                                                    viewModel.fetchData(activeNidOutlet, selectedCustomer?.id)
+                                                    shiftViewModel.checkCurrentShift(activeNidOutlet, context = context)
+                                                }
+                                            ) { androidx.compose.material3.Text("Muat Ulang") }
+                                        },
+                                        dismissButton = {
+                                            androidx.compose.material3.TextButton(
+                                                onClick = { viewModel.clearErrorMessage() }
+                                            ) { androidx.compose.material3.Text("Tutup") }
+                                        }
+                                    )
+                                }
                                 if (viewModel.isLoading && allProducts.isEmpty()) {
                                     Box(
                                         modifier = Modifier

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import id.my.matahati.pos.data.remote.RetrofitClient
+import id.my.matahati.pos.data.remote.toUserMessage
 import id.my.matahati.pos.model.DailyRecapData
 import kotlinx.coroutines.launch
 

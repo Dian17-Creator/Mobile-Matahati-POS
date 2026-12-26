@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import id.my.matahati.pos.data.remote.RetrofitClient
+import id.my.matahati.pos.data.remote.toUserMessage
 import id.my.matahati.pos.model.DashboardData
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -70,8 +71,10 @@ class ReportViewModel : ViewModel() {
                     val errText = response.errorBody()?.string()
                     errorMessage = "Gagal mengambil data dashboard (${response.code()}): $errText"
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                errorMessage = "Terjadi kesalahan jaringan: ${e.localizedMessage}"
+                errorMessage = e.toUserMessage()
             } finally {
                 isLoading = false
             }
