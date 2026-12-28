@@ -1,14 +1,12 @@
 package id.my.matahati.pos.model
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Redeem
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,7 +37,7 @@ enum class CartMenuItem(
         key = "cart_menu_catatan_pesanan",
         title = "Catatan Pesanan",
         description = "Catatan tambahan untuk pesanan",
-        icon = Icons.Default.ChatBubbleOutline
+        iconResId = R.drawable.ic_catatan
     ),
     DILAYANI_OLEH(
         key = "cart_menu_dilayani_oleh",
@@ -70,7 +68,7 @@ enum class CartMenuItem(
         key = "cart_menu_tebus_point",
         title = "Tebus Point",
         description = "Penukaran poin pelanggan",
-        icon = Icons.Default.Redeem
+        iconResId = R.drawable.ic_tebus
     ),
     SHARE_PESANAN(
         key = "cart_menu_share_pesanan",
