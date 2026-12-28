@@ -86,7 +86,7 @@ fun OlseraEditItemPanel(
     cartItem: CartItem,
     orderType: String = "",
     onDismiss: () -> Unit,
-    onConfirmUpdate: (newQty: Int, newNote: String) -> Unit,
+    onConfirmUpdate: (newQty: Int, newNote: String, newTakeAway: Boolean) -> Unit,
     onRemoveItem: () -> Unit,
     modifier: Modifier = Modifier,
     /** Batas jumlah (mis. item tebusan: sisa poin). Bila tercapai, tombol tambah terkunci. */
@@ -96,7 +96,7 @@ fun OlseraEditItemPanel(
     var quantity by remember(cartItem) { mutableIntStateOf(cartItem.quantity) }
     val isAddLocked = maxQuantity != null && quantity >= maxQuantity
     var note by remember(cartItem) { mutableStateOf(cartItem.note) }
-    var isTakeAway by remember(cartItem) { mutableStateOf(cartItem.note.contains("Take Away", ignoreCase = true)) }
+    var isTakeAway by remember(cartItem) { mutableStateOf(cartItem.isTakeAway || cartItem.note.contains("Take Away", ignoreCase = true)) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showQtyKeypadDialog by remember { mutableStateOf(false) }
 
@@ -105,8 +105,8 @@ fun OlseraEditItemPanel(
     var isPercentageDiscount by remember { mutableStateOf(false) }
 
     // Auto-Save: Setiap kali kuantitas atau catatan berubah, langsung update data keranjang
-    LaunchedEffect(quantity, note) {
-        onConfirmUpdate(quantity, note)
+    LaunchedEffect(quantity, note, isTakeAway) {
+        onConfirmUpdate(quantity, note, isTakeAway)
     }
 
     if (showDeleteConfirm) {
@@ -280,8 +280,8 @@ fun OlseraEditItemPanel(
                                     .clickable {
                                         if (isTakeAway) {
                                             isTakeAway = false
-                                            val cleaned = note.replace("Take Away", "", ignoreCase = true)
-                                                .replace("(Take Away)", "", ignoreCase = true)
+                                            val cleaned = note.replace("(Take Away)", "", ignoreCase = true)
+                                                .replace("Take Away", "", ignoreCase = true)
                                                 .trim()
                                             note = cleaned
                                         }
@@ -698,7 +698,7 @@ fun OlseraEditItemPanel(
                                     android.widget.Toast.LENGTH_SHORT
                                 ).show()
                             } else {
-                                onConfirmUpdate(quantity, note)
+                                onConfirmUpdate(quantity, note, isTakeAway)
                                 onDismiss()
                             }
                         },

@@ -440,7 +440,7 @@ fun HomeScreen(
         }
     }
 
-    val onUpdateCartItem: (String, Int, String) -> Unit = { lineId, newQty, newNote ->
+    val onUpdateCartItem: (String, Int, String, Boolean) -> Unit = { lineId, newQty, newNote, newTakeAway ->
         val index = cartItems.indexOfFirst { it.lineId == lineId }
         if (index >= 0) {
             val currentItem = cartItems[index]
@@ -452,6 +452,7 @@ fun HomeScreen(
                 cartItems[index] = currentItem.copy(
                     quantity = newQty,
                     note = newNote,
+                    isTakeAway = newTakeAway,
                     sentQuantity = currentItem.sentQuantity.coerceAtMost(newQty)
                 )
             }
@@ -2312,7 +2313,7 @@ fun HomeScreen(
                             selectedCartItem = null
                             editingRedeemedIndex = null
                         },
-                        onConfirmUpdate = { newQty, newNote ->
+                        onConfirmUpdate = { newQty, newNote, newTakeAway ->
                             val redeemedIndex = editingRedeemedIndex
                             if (redeemedIndex != null) {
                                 redeemedRewards.getOrNull(redeemedIndex)?.let { entry ->
@@ -2323,7 +2324,7 @@ fun HomeScreen(
                                     }
                                 }
                             } else {
-                                onUpdateCartItem(selectedCartItem!!.lineId, newQty, newNote)
+                                onUpdateCartItem(selectedCartItem!!.lineId, newQty, newNote, newTakeAway)
                             }
                         },
                         onRemoveItem = {
@@ -2833,7 +2834,8 @@ fun HomeScreen(
                             product = product,
                             quantity = detail.quantity,
                             note = cleanNote,
-                            sentQuantity = sentQty
+                            sentQuantity = sentQty,
+                            isTakeAway = detail.isTakeAway
                         )
                     )
                 }
