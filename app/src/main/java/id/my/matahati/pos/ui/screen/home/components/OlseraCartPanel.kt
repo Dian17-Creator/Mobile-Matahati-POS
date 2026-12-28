@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocalShipping
@@ -604,7 +603,8 @@ fun OlseraCartPanel(
                             ) {
                                 if (hasMoreRows) {
                                     QuickActionButton(
-                                        icon = if (showMore) Icons.Default.ExpandLess else Icons.Default.GridView,
+                                        icon = Icons.Default.ExpandLess,
+                                        iconResId = if (showMore) null else R.drawable.ic_lainnya,
                                         label = if (showMore) "Tutup" else "Lainnya",
                                         onClick = { showMore = !showMore },
                                         modifier = Modifier.weight(1f)
