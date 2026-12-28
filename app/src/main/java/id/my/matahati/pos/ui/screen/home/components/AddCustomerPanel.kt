@@ -1,6 +1,5 @@
 package id.my.matahati.pos.ui.screen.home.components
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -31,9 +29,6 @@ import id.my.matahati.pos.model.CreateCustomerRequest
 import id.my.matahati.pos.model.Customer
 import id.my.matahati.pos.model.CustomerTypeDto
 import id.my.matahati.pos.model.PhoneNormalizer
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
 import id.my.matahati.pos.ui.theme.AppPrimaryColor
 import id.my.matahati.pos.ui.theme.AppPrimaryLight
@@ -60,9 +55,6 @@ fun AddCustomerPanel(
     onSubmit: (request: CreateCustomerRequest) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val dateFormatter = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
-
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Profil, 1 = Alamat
 
     // Load provinces when panel is initialized or when Alamat tab is selected
@@ -192,40 +184,18 @@ fun AddCustomerPanel(
 
     // Date Picker Dialog Logic
     if (showDatePicker) {
-        val calendar = Calendar.getInstance()
-        try {
-            val parsedDate = dateFormatter.parse(birthDateInput)
-            if (parsedDate != null) {
-                calendar.time = parsedDate
-            }
-        } catch (_: Exception) {}
-
-        DisposableEffect(Unit) {
-            val datePickerDialog = DatePickerDialog(
-                context,
-                { _, year, month, dayOfMonth ->
-                    val selectedCal = Calendar.getInstance().apply {
-                        set(Calendar.YEAR, year)
-                        set(Calendar.MONTH, month)
-                        set(Calendar.DAY_OF_MONTH, dayOfMonth)
-                    }
-                    birthDateInput = dateFormatter.format(selectedCal.time)
-                    showDatePicker = false
-                },
-                calendar.get(Calendar.YEAR),
-                calendar.get(Calendar.MONTH),
-                calendar.get(Calendar.DAY_OF_MONTH)
-            )
-            datePickerDialog.setOnDismissListener {
+        BirthDatePickerDialog(
+            initialDate = birthDateInput,
+            onDateSelected = {
+                birthDateInput = it
                 showDatePicker = false
-            }
-            datePickerDialog.show()
-            onDispose {
-                if (datePickerDialog.isShowing) {
-                    datePickerDialog.dismiss()
-                }
-            }
-        }
+            },
+            onClear = {
+                birthDateInput = ""
+                showDatePicker = false
+            },
+            onDismissRequest = { showDatePicker = false }
+        )
     }
 
     // Popup Selection Dialogs

@@ -11,6 +11,7 @@ data class CartItem(
     val isOnlineOrder: Boolean = false,
     val customDeliveryPrice: Double? = null,
     val orderType: String = "",
+    val isTakeAway: Boolean = false,
     // ID unik per baris keranjang, supaya produk yang sama bisa punya beberapa baris terpisah.
     val lineId: String = java.util.UUID.randomUUID().toString()
 ) {

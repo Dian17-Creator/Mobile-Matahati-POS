@@ -155,8 +155,13 @@ data class TransactionDetailModel(
     @SerializedName("nprice") val price: String = "0",
     @SerializedName("nsubtotal") val subtotal: String = "0",
     @SerializedName("cnote") val note: String? = null,
-    @SerializedName("bis_reward") val rewardFlag: Int? = 0
+    @SerializedName("bis_reward") val rewardFlag: Int? = 0,
+    @SerializedName("ftake_away") val takeAwayFlag: Int? = 0
 ) {
+    val isTakeAway: Boolean
+        // Draft lama belum punya flag, jadi catatan "Take Away" tetap dihitung.
+        get() = (takeAwayFlag ?: 0) == 1 || note?.contains("Take Away", ignoreCase = true) == true
+
     /** Baris hasil tebus poin (produk gratis). */
     val isReward: Boolean
         get() = (rewardFlag ?: 0) == 1

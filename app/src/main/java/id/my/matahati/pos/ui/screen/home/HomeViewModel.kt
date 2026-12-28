@@ -1941,7 +1941,8 @@ class HomeViewModel : ViewModel() {
                     productId = it.product.id,
                     quantity = it.quantity,
                     note = it.encodeNoteWithSentQty(),
-                    sentQuantity = it.sentQuantity.coerceIn(0, it.quantity)
+                    sentQuantity = it.sentQuantity.coerceIn(0, it.quantity),
+                    takeAway = if (it.isTakeAway) 1 else 0
                 )
             }
 
@@ -2294,7 +2295,8 @@ class HomeViewModel : ViewModel() {
                 ),
                 quantity = detail.quantity,
                 note = cleanNote,
-                sentQuantity = sentQty
+                sentQuantity = sentQty,
+                isTakeAway = detail.isTakeAway
             )
         } ?: emptyList()
         

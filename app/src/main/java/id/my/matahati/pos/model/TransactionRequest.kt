@@ -39,7 +39,8 @@ data class TransactionDetailRequest(
     @SerializedName("nqty") val quantity: Int,
     @SerializedName("cnote") val note: String?,
     /** Jumlah yang sudah dikirim ke dapur; backend memakainya sebagai pemicu layar Pesanan Real-Time. */
-    @SerializedName("nqty_sent") val sentQuantity: Int? = null
+    @SerializedName("nqty_sent") val sentQuantity: Int? = null,
+    @SerializedName("ftake_away") val takeAway: Int = 0
 )
 
 data class UpdateShippingRequest(
