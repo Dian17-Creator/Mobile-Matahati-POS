@@ -363,19 +363,25 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(orderType) {
-        val isOnline = viewModel.isOnlineOrDeliveryOrderType(orderType)
+    // Hitung ulang harga semua item keranjang sesuai tipe order, memakai data produk terbaru.
+    val applyOrderTypeToCart: (String) -> Unit = { type ->
+        val isOnline = viewModel.isOnlineOrDeliveryOrderType(type)
         for (i in cartItems.indices) {
             val item = cartItems[i]
-            val deliveryPrice = if (item.product.isFoodDeliveryOrderType(orderType)) item.product.getPriceForOrderType(orderType) else null
-            if (item.isOnlineOrder != isOnline || item.orderType != orderType || item.customDeliveryPrice != deliveryPrice) {
-                cartItems[i] = item.copy(
-                    isOnlineOrder = isOnline,
-                    orderType = orderType,
-                    customDeliveryPrice = deliveryPrice
-                )
-            }
+            val product = allProducts.find { it.id == item.product.id } ?: item.product
+            val deliveryPrice = if (product.isFoodDeliveryOrderType(type)) product.getPriceForOrderType(type) else null
+            cartItems[i] = item.copy(
+                product = product,
+                isOnlineOrder = isOnline,
+                orderType = type,
+                customDeliveryPrice = deliveryPrice
+            )
         }
+    }
+
+    // Untuk tipe order yang diubah di luar dialog (misalnya membuka gantungan).
+    LaunchedEffect(orderType) {
+        applyOrderTypeToCart(orderType)
     }
 
     // Cart Helper Functions
@@ -2116,6 +2122,7 @@ fun HomeScreen(
             onDismiss = { showOrderTypeDialog = false },
             onOrderTypeSelected = { item ->
                 orderType = item.value
+                applyOrderTypeToCart(item.value)
             }
         )
     }
