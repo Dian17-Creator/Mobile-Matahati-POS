@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import id.my.matahati.pos.model.ShiftResponse
+import id.my.matahati.pos.ui.screen.home.components.LoadFailedContent
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
 import id.my.matahati.pos.model.getTotalCancellationAmount
@@ -155,6 +157,16 @@ fun ShiftScreen(
         }
     }
 
+    // Muat ulang tab yang sedang dibuka.
+    val reload: () -> Unit = {
+        if (selectedTabIndex == 1) {
+            shiftViewModel.fetchShiftHistory(nidOutlet, date = activeSelectedDayApi, context = context)
+        } else {
+            shiftViewModel.checkCurrentShift(nidOutlet, context = context, userId = activeUserId)
+        }
+    }
+    val isReloading = if (selectedTabIndex == 1) shiftViewModel.isHistoryLoading else shiftViewModel.isCurrentShiftLoading
+
     Scaffold(
         topBar = {
             Column(modifier = Modifier.fillMaxWidth().background(OlseraBlueHeader)) {
@@ -183,6 +195,16 @@ fun ShiftScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    IconButton(onClick = reload, enabled = !isReloading) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Muat Ulang",
+                            tint = if (isReloading) Color.White.copy(alpha = 0.4f) else Color.White
+                        )
+                    }
                 }
 
                 // Tabs: "Saat Ini" & "Riwayat"
@@ -269,6 +291,16 @@ fun ShiftScreen(
                             }
                         )
                     } else {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                        // Data lama tetap tampil, tapi kasir diberi tahu bahwa pembaruan gagal.
+                        if (shiftViewModel.shiftCheckFailed) {
+                            Text(
+                                text = "Gagal memperbarui data shift. Periksa koneksi internet lalu muat ulang.",
+                                color = Color(0xFFC62828),
+                                fontSize = 13.sp,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
                         if (isTablet) {
                             // ACTIVE SHIFT: Show Split 2-Column Dashboard (POS Tablet View)
                             ActiveShiftContent(
@@ -286,6 +318,7 @@ fun ShiftScreen(
                                 onCloseShiftClick = { showCloseShiftDialog = true }
                             )
                         }
+                        }
                     }
                 }
                 1 -> {
@@ -297,6 +330,8 @@ fun ShiftScreen(
                             shiftHistory = shiftHistory,
                             selectedShiftForDetail = selectedShiftForDetail,
                             isHistoryLoading = shiftViewModel.isHistoryLoading,
+                            loadFailed = shiftViewModel.historyLoadFailed,
+                            onRetry = reload,
                             userName = userName,
                             onDateFilterClick = { showDateFilterDialog = true },
                             onSelectShiftDetail = { s -> selectedShiftForDetail = s },
@@ -455,6 +490,8 @@ fun ShiftScreen(
                                         ) {
                                             CircularProgressIndicator(color = OlseraBlueHeader)
                                         }
+                                    } else if (shiftViewModel.historyLoadFailed) {
+                                        LoadFailedContent(onRetry = reload)
                                     } else if (shiftHistory.isEmpty()) {
                                         Box(
                                             modifier = Modifier
@@ -994,6 +1031,8 @@ private fun MobileShiftHistoryContent(
     shiftHistory: List<ShiftResponse>,
     selectedShiftForDetail: ShiftResponse?,
     isHistoryLoading: Boolean,
+    loadFailed: Boolean,
+    onRetry: () -> Unit,
     userName: String? = null,
     onDateFilterClick: () -> Unit,
     onSelectShiftDetail: (ShiftResponse) -> Unit,
@@ -1074,6 +1113,8 @@ private fun MobileShiftHistoryContent(
                 ) {
                     CircularProgressIndicator(color = OlseraBlueHeader)
                 }
+            } else if (loadFailed) {
+                LoadFailedContent(onRetry = onRetry)
             } else if (shiftHistory.isEmpty()) {
                 Box(
                     modifier = Modifier

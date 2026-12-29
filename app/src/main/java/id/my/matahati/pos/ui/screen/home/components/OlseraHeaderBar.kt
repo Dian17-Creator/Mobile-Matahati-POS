@@ -271,6 +271,8 @@ fun TransactionHistoryHeader(
     onSearchQueryChange: (String) -> Unit = {},
     selectedPaymentType: String = "Semua Tipe Pembayaran",
     onPaymentTypeClick: () -> Unit = {},
+    onRefreshClick: () -> Unit = {},
+    isRefreshing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var isSearchActive by remember(searchQuery) { mutableStateOf(searchQuery.isNotBlank()) }
@@ -373,6 +375,18 @@ fun TransactionHistoryHeader(
                         contentDescription = "Filter Pembayaran",
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onRefreshClick,
+                    enabled = !isRefreshing
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Muat Ulang",
+                        tint = if (isRefreshing) Color.White.copy(alpha = 0.4f) else Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
