@@ -341,7 +341,10 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(currentScreen, transaksiSearchQuery, selectedStartDate, selectedEndDate, selectedPaymentType, activeNidOutlet, viewModel.activeTransactionCategory) {
+    // Dinaikkan oleh tombol muat ulang: ambil lagi riwayat dengan filter yang sedang aktif.
+    var historyRefreshTick by remember { mutableStateOf(0) }
+
+    LaunchedEffect(currentScreen, transaksiSearchQuery, selectedStartDate, selectedEndDate, selectedPaymentType, activeNidOutlet, viewModel.activeTransactionCategory, historyRefreshTick) {
         if (currentScreen == "transaksi") {
             val selectedPaymentMethod = viewModel.paymentMethods.find { 
                 it.name.equals(selectedPaymentType, ignoreCase = true) 
@@ -706,9 +709,9 @@ fun HomeScreen(
 
         LaunchedEffect(viewModel.transactionHistory.size, filteredTransactions.size, isTablet, currentScreen) {
             if (isTablet && currentScreen == "transaksi" && filteredTransactions.isNotEmpty()) {
-                if (selectedHistoryTransaction == null || filteredTransactions.none { it.id == selectedHistoryTransaction?.id }) {
-                    selectedHistoryTransaction = filteredTransactions.first()
-                }
+                // Pakai data terbaru untuk transaksi yang sedang dipilih.
+                selectedHistoryTransaction = filteredTransactions.firstOrNull { it.id == selectedHistoryTransaction?.id }
+                    ?: filteredTransactions.first()
             }
         }
 
@@ -882,13 +885,17 @@ fun HomeScreen(
                                                 searchQuery = transaksiSearchQuery,
                                                 onSearchQueryChange = { transaksiSearchQuery = it },
                                                 selectedPaymentType = selectedPaymentType,
-                                                onPaymentTypeClick = { showPaymentTypeDialog = true }
+                                                onPaymentTypeClick = { showPaymentTypeDialog = true },
+                                                onRefreshClick = { historyRefreshTick++ },
+                                                isRefreshing = viewModel.isHistoryLoading
                                             )
 
                                             // Transaction History List
                                             TransactionHistoryList(
                                                 transactions = filteredTransactions,
                                                 isLoading = viewModel.isHistoryLoading,
+                                                loadFailed = viewModel.historyLoadFailed,
+                                                onRetry = { historyRefreshTick++ },
                                                 selectedTransactionId = selectedHistoryTransaction?.id,
                                                 onTransactionClick = {
                                                     selectedHistoryTransaction = it
@@ -973,12 +980,16 @@ fun HomeScreen(
                                             searchQuery = transaksiSearchQuery,
                                             onSearchQueryChange = { transaksiSearchQuery = it },
                                             selectedPaymentType = selectedPaymentType,
-                                            onPaymentTypeClick = { showPaymentTypeDialog = true }
+                                            onPaymentTypeClick = { showPaymentTypeDialog = true },
+                                            onRefreshClick = { historyRefreshTick++ },
+                                            isRefreshing = viewModel.isHistoryLoading
                                         )
 
                                         TransactionHistoryList(
                                             transactions = filteredTransactions,
                                             isLoading = viewModel.isHistoryLoading,
+                                            loadFailed = viewModel.historyLoadFailed,
+                                            onRetry = { historyRefreshTick++ },
                                             selectedTransactionId = selectedHistoryTransaction?.id,
                                             onTransactionClick = { 
                                                 selectedHistoryTransaction = it
@@ -1503,7 +1514,10 @@ fun HomeScreen(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.SpaceBetween
                                                         ) {
-                                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Row(
+                                                                modifier = Modifier.weight(1f),
+                                                                verticalAlignment = Alignment.CenterVertically
+                                                            ) {
                                                                 IconButton(
                                                                     onClick = {
                                                                         coroutineScope.launch {
@@ -1533,6 +1547,28 @@ fun HomeScreen(
                                                                         fontSize = 12.sp,
                                                                         fontWeight = FontWeight.SemiBold,
                                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                                    )
+                                                                }
+                                                            }
+
+                                                            // Nama outlet aktif, agar kasir bisa memastikan tidak salah outlet.
+                                                            if (!activeOutletName.isNullOrBlank()) {
+                                                                Surface(
+                                                                    shape = RoundedCornerShape(16.dp),
+                                                                    color = Color.White.copy(alpha = 0.2f),
+                                                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
+                                                                    modifier = Modifier.padding(horizontal = 6.dp)
+                                                                ) {
+                                                                    Text(
+                                                                        text = activeOutletName.orEmpty(),
+                                                                        color = Color.White,
+                                                                        fontSize = 12.sp,
+                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis,
+                                                                        modifier = Modifier
+                                                                            .widthIn(max = 180.dp)
+                                                                            .padding(horizontal = 12.dp, vertical = 6.dp)
                                                                     )
                                                                 }
                                                             }

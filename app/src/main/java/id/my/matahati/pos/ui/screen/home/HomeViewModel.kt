@@ -2462,6 +2462,12 @@ class HomeViewModel : ViewModel() {
         showKitchenPrintDialog = false
     }
 
+    /** True bila riwayat gagal dimuat; beda dengan "memang belum ada transaksi". */
+    var historyLoadFailed by mutableStateOf(false)
+        private set
+
+    private var historyJob: kotlinx.coroutines.Job? = null
+
     fun fetchTransactionHistory(
         startDate: String? = null,
         endDate: String? = null,
@@ -2470,9 +2476,12 @@ class HomeViewModel : ViewModel() {
         nidPayment: String? = null,
         category: String? = activeTransactionCategory
     ) {
+        // Batalkan request lama agar hasilnya tidak menimpa yang baru.
+        historyJob?.cancel()
         transactionHistory.clear()
-        viewModelScope.launch {
-            isHistoryLoading = true
+        historyLoadFailed = false
+        isHistoryLoading = true
+        historyJob = viewModelScope.launch {
             try {
                 val response = RetrofitClient.apiService.getTransactions(
                     startDate = startDate,
@@ -2494,11 +2503,15 @@ class HomeViewModel : ViewModel() {
                     transactionHistory.addAll(uniqueData)
                 } else {
                     Log.e("TransactionHistory", "Gagal: ${response.message()}")
+                    historyLoadFailed = true
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("TransactionHistory", "Error: ${e.message}", e)
+                historyLoadFailed = true
             } finally {
-                isHistoryLoading = false
+                if (isActive) isHistoryLoading = false
             }
         }
     }

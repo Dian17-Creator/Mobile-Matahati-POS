@@ -32,12 +32,19 @@ fun TransactionHistoryList(
     isLoading: Boolean,
     onTransactionClick: (TransactionModel) -> Unit,
     selectedTransactionId: String? = null,
+    loadFailed: Boolean = false,
+    onRetry: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (isLoading && transactions.isEmpty()) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
+        return
+    }
+
+    if (loadFailed && transactions.isEmpty()) {
+        LoadFailedContent(onRetry = onRetry, modifier = modifier)
         return
     }
 
@@ -303,5 +310,19 @@ fun TransactionItemCard(
                 )
             }
         }
+    }
+}
+
+/** Ditampilkan bila data gagal dimuat, agar tidak tertukar dengan "data memang kosong". */
+@Composable
+fun LoadFailedContent(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(text = "Gagal memuat. Periksa koneksi internet.", color = Color.Gray)
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onRetry) { Text("Coba Lagi") }
     }
 }

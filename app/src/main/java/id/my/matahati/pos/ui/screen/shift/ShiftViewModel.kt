@@ -54,6 +54,11 @@ class ShiftViewModel : ViewModel() {
     var isHistoryLoading by mutableStateOf(false)
         private set
 
+    var historyLoadFailed by mutableStateOf(false)
+        private set
+
+    private var historyJob: kotlinx.coroutines.Job? = null
+
     var isSubmitting by mutableStateOf(false)
         private set
 
@@ -246,10 +251,12 @@ class ShiftViewModel : ViewModel() {
 
     fun fetchShiftHistory(outletId: String?, date: String? = null, context: android.content.Context? = null, userId: Int? = null) {
         val parsedOutlet = outletId?.toIntOrNull()
+        historyJob?.cancel()
         isHistoryLoading = true
+        historyLoadFailed = false
         shiftHistory.clear()
 
-        viewModelScope.launch {
+        historyJob = viewModelScope.launch {
             try {
                 val response = RetrofitClient.apiService.getShiftHistory(parsedOutlet, date, category = null, userId = userId)
                 if (response.isSuccessful && response.body()?.success == true) {
@@ -260,11 +267,15 @@ class ShiftViewModel : ViewModel() {
                     }
                 } else {
                     Log.e("ShiftViewModel", "Gagal memuat riwayat shift: ${response.message()}")
+                    historyLoadFailed = true
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("ShiftViewModel", "Error fetchShiftHistory: ${e.message}", e)
+                historyLoadFailed = true
             } finally {
-                isHistoryLoading = false
+                if (isActive) isHistoryLoading = false
             }
         }
     }
