@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -37,11 +38,19 @@ private val MonthNames = listOf(
     "Juli", "Agustus", "September", "Oktober", "November", "Desember"
 )
 
+// Urutan kolom kalender, dimulai dari Minggu (sama dengan Calendar.DAY_OF_WEEK)
+private val DayNames = listOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")
+private val FullDayNames = listOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")
+
 private const val FirstDecade = 1920
 private const val DefaultDecade = 1990
 
 private fun daysInMonth(year: Int, month: Int): Int =
     GregorianCalendar(year, month - 1, 1).getActualMaximum(Calendar.DAY_OF_MONTH)
+
+/** Indeks hari dalam seminggu: 0 = Minggu ... 6 = Sabtu. */
+private fun dayOfWeek(year: Int, month: Int, day: Int): Int =
+    GregorianCalendar(year, month - 1, day).get(Calendar.DAY_OF_WEEK) - 1
 
 /**
  * Pemilih tanggal lahir 3 langkah: Tahun -> Bulan -> Tanggal.
@@ -143,8 +152,11 @@ fun BirthDatePickerDialog(
                             onClick = { step = BirthStep.MONTH },
                             modifier = Modifier.weight(1.4f)
                         )
+                        val selectedDayName = year?.let { y ->
+                            month?.let { m -> day?.let { d -> FullDayNames[dayOfWeek(y, m, d)] } }
+                        }
                         StepBox(
-                            label = "Tanggal",
+                            label = selectedDayName ?: "Tanggal",
                             value = day?.toString(),
                             isActive = step == BirthStep.DAY,
                             enabled = year != null && month != null,
@@ -220,9 +232,11 @@ fun BirthDatePickerDialog(
                             val y = year
                             val m = month
                             if (y != null && m != null) {
+                                DayNameRow(fontSize = if (isTablet) 14.sp else 12.sp)
                                 PickerGrid(
                                     values = (1..daysInMonth(y, m)).toList(),
                                     columns = 7,
+                                    leadingBlanks = dayOfWeek(y, m, 1),
                                     cellHeight = cellHeight,
                                     fontSize = cellFontSize,
                                     label = { it.toString() },
@@ -304,6 +318,23 @@ private fun StepBox(
 }
 
 @Composable
+private fun DayNameRow(fontSize: TextUnit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        DayNames.forEachIndexed { index, name ->
+            Text(
+                text = name,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                color = if (index == 0) AppPrimaryColor else Color.Gray,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun PickerGrid(
     values: List<Int>,
     columns: Int,
@@ -312,12 +343,19 @@ private fun PickerGrid(
     label: (Int) -> String,
     isSelected: (Int) -> Boolean,
     isEnabled: (Int) -> Boolean,
-    onClick: (Int) -> Unit
+    onClick: (Int) -> Unit,
+    leadingBlanks: Int = 0
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        values.chunked(columns).forEach { rowValues ->
+        // null = sel kosong sebelum nilai pertama (mis. tanggal 1 jatuh di hari Rabu)
+        val cells: List<Int?> = List(leadingBlanks) { null } + values
+        cells.chunked(columns).forEach { rowValues ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 rowValues.forEach { value ->
+                    if (value == null) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        return@forEach
+                    }
                     val selected = isSelected(value)
                     val enabled = isEnabled(value)
                     Surface(
