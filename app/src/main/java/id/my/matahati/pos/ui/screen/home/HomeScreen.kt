@@ -1462,6 +1462,8 @@ fun HomeScreen(
                                                             onAddToCart = onAddToCart,
                                                             columnsCount = 4,
                                                             orderType = orderType,
+                                                            isRefreshing = viewModel.isLoading,
+                                                            onRefresh = { viewModel.fetchData(activeNidOutlet, selectedCustomer?.id) },
                                                             modifier = Modifier
                                                                 .weight(1f)
                                                                 .fillMaxWidth()
@@ -1799,6 +1801,8 @@ fun HomeScreen(
                                                                 onAddToCart = onAddToCart,
                                                                 columnsCount = 2,
                                                                 orderType = orderType,
+                                                                isRefreshing = viewModel.isLoading,
+                                                                onRefresh = { viewModel.fetchData(activeNidOutlet, selectedCustomer?.id) },
                                                                 modifier = Modifier.fillMaxSize()
                                                             )
                                                         }
@@ -2628,6 +2632,8 @@ fun HomeScreen(
             initialPaymentId = viewModel.savedDraftPaymentId,
             initialPaymentDualId = viewModel.savedDraftPaymentDualId,
             onBack = { viewModel.showPaymentScreen = false },
+            isRefreshing = viewModel.isPaymentMethodsRefreshing,
+            onRefresh = { viewModel.fetchPaymentMethods() },
             onStateChange = { isDual, p1, p2, dp ->
                 if (isDual && dp != null && dp > 0) {
                     viewModel.savedDraftDpAmount = dp

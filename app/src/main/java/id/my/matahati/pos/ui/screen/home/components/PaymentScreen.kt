@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,7 @@ fun getPaymentMethodPriorityRank(name: String): Int {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PaymentScreen(
     grandTotal: Double,
@@ -85,7 +87,9 @@ fun PaymentScreen(
     onBack: () -> Unit,
     onPay: (payment1: PaymentMethod, paidAmount: Double, payment2: PaymentMethod?, dpAmount: Double?) -> Unit,
     onStateChange: ((isDual: Boolean, payment1: PaymentMethod?, payment2: PaymentMethod?, dpAmount: Double?) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
     val configuration = LocalConfiguration.current
     val isTablet = configuration.screenWidthDp >= 600
@@ -305,6 +309,13 @@ fun PaymentScreen(
                 }
             }
 
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
             if (isTablet) {
                 // TABLET LAYOUT
                 Row(
@@ -1120,6 +1131,7 @@ fun PaymentScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
