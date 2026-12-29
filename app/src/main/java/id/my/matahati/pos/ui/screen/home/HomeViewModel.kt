@@ -1745,12 +1745,16 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    var isPaymentMethodsRefreshing by mutableStateOf(false)
+        private set
+
     fun fetchPaymentMethods(outletId: Int? = activeOutletId) {
         if (outletId != null) {
             activeOutletId = outletId
         }
         val targetOutletId = outletId ?: activeOutletId
         viewModelScope.launch {
+            isPaymentMethodsRefreshing = true
             try {
                 val payResponse = RetrofitClient.apiService.getPaymentMethods(targetOutletId)
                 if (payResponse.isSuccessful && payResponse.body()?.success == true) {
@@ -1767,6 +1771,8 @@ class HomeViewModel : ViewModel() {
                 }
             } catch (e: Exception) {
                 Log.e("PaymentMethods", "Gagal memuat metode pembayaran", e)
+            } finally {
+                isPaymentMethodsRefreshing = false
             }
         }
     }

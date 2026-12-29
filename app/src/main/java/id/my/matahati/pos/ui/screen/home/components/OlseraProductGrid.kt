@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Card
@@ -43,18 +47,28 @@ import id.my.matahati.pos.model.Product
 import java.text.NumberFormat
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OlseraProductGrid(
     products: List<Product>,
     onAddToCart: (Product) -> Unit,
     modifier: Modifier = Modifier,
     columnsCount: Int = 4,
-    orderType: String = ""
+    orderType: String = "",
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize()
+    ) {
     if (products.isEmpty()) {
+        // Bisa di-scroll agar tarik-untuk-refresh tetap jalan saat daftar kosong.
         Box(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(32.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -67,7 +81,7 @@ fun OlseraProductGrid(
     } else {
         LazyVerticalGrid(
             columns = GridCells.Fixed(columnsCount),
-            modifier = modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -83,6 +97,7 @@ fun OlseraProductGrid(
                 )
             }
         }
+    }
     }
 }
 
