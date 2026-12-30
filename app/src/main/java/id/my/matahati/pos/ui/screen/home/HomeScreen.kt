@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
@@ -1453,6 +1454,20 @@ fun HomeScreen(
                                                                         }
                                                                     }
                                                                 }
+
+                                                                // Tombol Muat Ulang
+                                                                IconButton(
+                                                                    onClick = { viewModel.fetchData(activeNidOutlet, selectedCustomer?.id) },
+                                                                    enabled = !viewModel.isLoading,
+                                                                    modifier = Modifier.size(36.dp)
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Default.Refresh,
+                                                                        contentDescription = "Muat Ulang",
+                                                                        tint = if (viewModel.isLoading) Color.White.copy(alpha = 0.4f) else Color.White,
+                                                                        modifier = Modifier.size(22.dp)
+                                                                    )
+                                                                }
                                                             }
                                                         }
 
@@ -1784,6 +1799,20 @@ fun HomeScreen(
                                                                     }
                                                                 }
                                                             }
+
+                                                            // Tombol Muat Ulang
+                                                            IconButton(
+                                                                onClick = { viewModel.fetchData(activeNidOutlet, selectedCustomer?.id) },
+                                                                enabled = !viewModel.isLoading,
+                                                                modifier = Modifier.size(36.dp)
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.Refresh,
+                                                                    contentDescription = "Muat Ulang",
+                                                                    tint = if (viewModel.isLoading) Color.White.copy(alpha = 0.4f) else Color.White,
+                                                                    modifier = Modifier.size(22.dp)
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -1799,7 +1828,8 @@ fun HomeScreen(
                                                             OlseraProductGrid(
                                                                 products = filteredProducts,
                                                                 onAddToCart = onAddToCart,
-                                                                columnsCount = 2,
+                                                                columnsCount = 3,
+                                                                compact = true,
                                                                 orderType = orderType,
                                                                 isRefreshing = viewModel.isLoading,
                                                                 onRefresh = { viewModel.fetchData(activeNidOutlet, selectedCustomer?.id) },
