@@ -54,6 +54,7 @@ fun OlseraProductGrid(
     onAddToCart: (Product) -> Unit,
     modifier: Modifier = Modifier,
     columnsCount: Int = 4,
+    compact: Boolean = false,
     orderType: String = "",
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {}
@@ -82,9 +83,9 @@ fun OlseraProductGrid(
         LazyVerticalGrid(
             columns = GridCells.Fixed(columnsCount),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(if (compact) 6.dp else 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
         ) {
             items(
                 items = products,
@@ -93,6 +94,7 @@ fun OlseraProductGrid(
                 OlseraProductCard(
                     product = product,
                     orderType = orderType,
+                    compact = compact,
                     onClick = { onAddToCart(product) }
                 )
             }
@@ -130,7 +132,8 @@ fun OlseraProductCard(
     product: Product,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    orderType: String = ""
+    orderType: String = "",
+    compact: Boolean = false
 ) {
     val isOnline = orderType.equals("ONLINE", ignoreCase = true)
     val displayPrice = product.getPriceForOrderType(orderType)
@@ -174,7 +177,7 @@ fun OlseraProductCard(
                             ) {
                                 Text(
                                     text = abbreviation.ifBlank { product.iconEmoji.ifBlank { "📦" } },
-                                    fontSize = 44.sp,
+                                    fontSize = if (compact) 32.sp else 44.sp,
                                     fontWeight = FontWeight.Normal,
                                     color = Color.White,
                                     textAlign = TextAlign.Center
@@ -186,7 +189,7 @@ fun OlseraProductCard(
                     val abbreviation = getProductAbbreviation(product.name)
                     Text(
                         text = abbreviation.ifBlank { product.iconEmoji.ifBlank { "📦" } },
-                        fontSize = 44.sp,
+                        fontSize = if (compact) 32.sp else 44.sp,
                         fontWeight = FontWeight.Normal,
                         color = Color.White,
                         textAlign = TextAlign.Center
@@ -222,17 +225,17 @@ fun OlseraProductCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFFFFFFFF))
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 4.dp else 6.dp)
             ) {
                 Text(
                     text = product.name.uppercase(),
-                    fontSize = 11.sp,
+                    fontSize = if (compact) 10.sp else 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF37474F),
                     minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    lineHeight = 14.sp
+                    lineHeight = if (compact) 12.sp else 14.sp
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -245,7 +248,7 @@ fun OlseraProductCard(
                     // Left: Stock info in bottom-left
                     Text(
                         text = if (!isTrackStock) "Tersedia" else "Stok: ${product.stock}",
-                        fontSize = 10.sp,
+                        fontSize = if (compact) 9.sp else 10.sp,
                         fontWeight = if (isOutOfStock) FontWeight.ExtraBold else FontWeight.SemiBold,
                         color = when {
                             isOutOfStock -> Color(0xFFD32F2F)
@@ -257,7 +260,7 @@ fun OlseraProductCard(
                     // Right: Price
                     Text(
                         text = formatRawCurrency(displayPrice),
-                        fontSize = 13.sp,
+                        fontSize = if (compact) 11.sp else 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = AppPrimaryColor,
                         textAlign = TextAlign.End
