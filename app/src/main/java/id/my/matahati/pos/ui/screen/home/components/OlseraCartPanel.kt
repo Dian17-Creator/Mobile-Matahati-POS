@@ -473,37 +473,6 @@ fun OlseraCartPanel(
                         }
                     }
 
-                    if (orderNote.isNotBlank()) {
-                        item {
-                            Surface(
-                                color = Color(0xFFF3F3F3),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Catatan",
-                                        fontSize = 12.sp,
-                                        color = Color.Black
-                                    )
-                                    Text(
-                                        text = orderNote,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     item {
                         Surface(
                             color = Color.White,
@@ -523,7 +492,30 @@ fun OlseraCartPanel(
                             )
                         }
                     }
+                }
 
+                // Catatan & Dilayani Oleh tetap tampil walau keranjang masih kosong (mis. catatan reservasi)
+                if (orderNote.isNotBlank()) {
+                    item {
+                        Surface(
+                            color = Color(0xFFF3F3F3),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onOrderNoteClick)
+                        ) {
+                            Text(
+                                text = "Catatan: $orderNote",
+                                fontSize = 12.sp,
+                                color = Color.Black,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (cartItems.isNotEmpty() || redeemedRewards.isNotEmpty() || orderNote.isNotBlank()) {
                     item {
                         Surface(
                             color = Color(0xFFF3F3F3),
