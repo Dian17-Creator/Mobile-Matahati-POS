@@ -1559,7 +1559,9 @@ fun HomeScreen(
                                                                     modifier = Modifier.clickable { showOrderRemarkDialog = true }
                                                                 ) {
                                                                     Text(
-                                                                        text = if (orderRemark.isNotBlank()) "Remark ($orderRemark)" else "Remark",
+                                                                        text = if (orderRemark.isNotBlank()) "Remark (${orderRemark.replace('\n', ' ')})" else "Remark",
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis,
                                                                         color = Color.White,
                                                                         fontSize = 12.sp,
                                                                         fontWeight = FontWeight.SemiBold,
@@ -2015,7 +2017,7 @@ fun HomeScreen(
                                                             onClick = { currentScreen = "pesanan_realtime" }
                                                         )
                                                         HeaderTabItem(
-                                                            label = if (orderRemark.isNotBlank()) "Remark ($orderRemark)" else "Remark",
+                                                            label = if (orderRemark.isNotBlank()) "Remark (${orderRemark.replace('\n', ' ')})" else "Remark",
                                                             isSelected = orderRemark.isNotBlank(),
                                                             onClick = { showOrderRemarkDialog = true }
                                                         )
@@ -2961,6 +2963,12 @@ fun HomeScreen(
                     userName = userName,
                     outletName = outletName ?: "",
                     orderRemark = orderRemark,
+                    cartInfo = id.my.matahati.pos.ui.screen.home.KitchenPrintInfo(
+                        orderNote = orderNote,
+                        customerName = selectedCustomer?.name,
+                        orderType = orderType,
+                        tableName = viewModel.selectedTable.ifBlank { null }
+                    ),
                     onAutoFinishCheckout = null,
                     onUpdateActiveCart = { updatedItems ->
                         // Perbarui status sentQuantity di keranjang lokal
@@ -3003,24 +3011,15 @@ fun HomeScreen(
     if (viewModel.showSimulatedReceipt) {
         SimulatedReceiptDialog(
             tickets = viewModel.receiptTickets,
-            transactionNo = viewModel.currentPrintTransactionNo ?: viewModel.lastTransaction?.transaction?.transactionNo ?: "001",
-            customerName = selectedCustomer?.name ?: viewModel.lastTransaction?.transaction?.customerName,
-            orderType = orderType.ifBlank { viewModel.lastTransaction?.transaction?.orderType ?: "" },
-            tableName = viewModel.selectedTable.ifBlank { viewModel.lastTransaction?.transaction?.tableName ?: "" },
-            orderNote = orderNote.ifBlank { viewModel.lastTransaction?.transaction?.orderNote },
+            transactionNo = viewModel.currentPrintTransactionNo ?: "001",
+            customerName = viewModel.currentPrintInfo.customerName,
+            orderType = viewModel.currentPrintInfo.orderType.orEmpty(),
+            tableName = viewModel.currentPrintInfo.tableName.orEmpty(),
+            orderNote = viewModel.currentPrintInfo.orderNote,
             printType = viewModel.currentPrintType,
             isPrinting = viewModel.isPrinting,
             onPrint = {
-                viewModel.printKitchenTickets(
-                    context = context,
-                    tickets = viewModel.receiptTickets,
-                    orderNote = orderNote,
-                    orderRemark = null, // memakai viewModel.currentPrintRemark yang sudah ditentukan saat konfirmasi cetak
-                    customerName = selectedCustomer?.name,
-                    orderType = orderType,
-                    tableName = viewModel.selectedTable.ifBlank { null },
-                    cashierName = viewModel.selectedServedBy?.name ?: userName
-                )
+                viewModel.printKitchenTickets(context, viewModel.receiptTickets)
             },
             onDismiss = {
                 viewModel.showSimulatedReceipt = false

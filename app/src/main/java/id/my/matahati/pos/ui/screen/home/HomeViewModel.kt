@@ -87,6 +87,8 @@ class HomeViewModel : ViewModel() {
     var currentPrintTransactionNo by mutableStateOf<String?>(null)
     // Remark yang sudah ditentukan saat konfirmasi cetak (agar tidak bergantung state UI yang bisa berubah/di-reset)
     var currentPrintRemark by mutableStateOf<String?>(null)
+    // Keterangan tiket dapur, diisi saat konfirmasi cetak dari sumber yang sama dengan itemnya
+    var currentPrintInfo by mutableStateOf(KitchenPrintInfo())
     private var itemsToPrint: List<id.my.matahati.pos.model.CartItem> = emptyList()
 
     // History States
@@ -779,16 +781,18 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    /** Notif kecil di bawah layar sebagai penanda hasil cetak dapur/bar; [error] null berarti berhasil. */
+    private fun showKitchenPrintToast(context: android.content.Context, error: String?) {
+        android.widget.Toast.makeText(
+            context.applicationContext,
+            error ?: "Cetak dapur/bar berhasil",
+            if (error == null) android.widget.Toast.LENGTH_SHORT else android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
+
     fun printKitchenTickets(
         context: android.content.Context,
-        tickets: Map<String, List<id.my.matahati.pos.model.CartItem>>,
-        orderNote: String? = null,
-        orderRemark: String? = null,
-        customerName: String? = null,
-        orderType: String? = null,
-        tableName: String? = null,
-        paxCount: Int = 1,
-        cashierName: String? = null
+        tickets: Map<String, List<id.my.matahati.pos.model.CartItem>>
     ) {
         val repo = id.my.matahati.pos.data.repository.PrinterRepository(context)
         val printers = repo.getPrinters()
@@ -801,15 +805,18 @@ class HomeViewModel : ViewModel() {
 
         if (hasDapurItems && kitchenPrinter == null) {
             printerError = "Printer Dapur (KITCHEN) belum dikonfigurasi di Pengaturan."
+            showKitchenPrintToast(context, printerError)
             return
         }
         if (hasBarItems && barPrinter == null) {
             printerError = "Printer Bar (BAR) belum dikonfigurasi di Pengaturan."
+            showKitchenPrintToast(context, printerError)
             return
         }
 
         if (tickets.isEmpty()) {
             printerError = "Tidak ada tiket untuk dicetak."
+            showKitchenPrintToast(context, printerError)
             return
         }
 
@@ -823,14 +830,9 @@ class HomeViewModel : ViewModel() {
 
                 var anyFailure = false
                 val errors = mutableListOf<String>()
-                val actualTrxNo = (currentPrintTransactionNo ?: lastTransaction?.transaction?.transactionNo)?.ifBlank { null }
+                val actualTrxNo = currentPrintTransactionNo?.ifBlank { null }
                 val trxNo = actualTrxNo ?: "001"
-                val noteToPrint = orderNote?.ifBlank { null } ?: lastTransaction?.transaction?.orderNote
-                val remarkToPrint = orderRemark?.trim()?.ifBlank { null } ?: currentPrintRemark
-                val finalCustName = customerName?.ifBlank { null } ?: lastTransaction?.transaction?.customerName
-                val finalOrderType = orderType?.ifBlank { null } ?: lastTransaction?.transaction?.orderType
-                val finalTableName = tableName?.ifBlank { null } ?: lastTransaction?.transaction?.tableName
-                val finalCashier = cashierName?.ifBlank { null } ?: selectedServedBy?.name ?: "-"
+                val info = currentPrintInfo
                 var isFirstStation = true
 
                 tickets.forEach { (station, items) ->
@@ -851,7 +853,7 @@ class HomeViewModel : ViewModel() {
                                             item = item,
                                             // Tanpa nomor transaksi asli, jangan cetak "001" palsu: baris "No:" dibiarkan kosong.
                                             transactionNo = actualTrxNo.orEmpty(),
-                                            remark = remarkToPrint,
+                                            remark = currentPrintRemark,
                                             printType = currentPrintType,
                                             autoCut = targetPrinter.autoCut
                                         )
@@ -870,12 +872,12 @@ class HomeViewModel : ViewModel() {
                                 val bytes = formatter.formatKitchenTicket(
                                     tickets = singleStationTicket,
                                     transactionNo = trxNo,
-                                    customerName = finalCustName,
-                                    tableName = finalTableName,
-                                    orderType = finalOrderType,
-                                    paxCount = paxCount,
-                                    orderNote = noteToPrint,
-                                    remark = remarkToPrint,
+                                    customerName = info.customerName,
+                                    tableName = info.tableName,
+                                    orderType = info.orderType,
+                                    paxCount = 1,
+                                    orderNote = info.orderNote,
+                                    remark = currentPrintRemark,
                                     printType = currentPrintType,
                                     autoCut = targetPrinter.autoCut
                                 )
@@ -894,10 +896,14 @@ class HomeViewModel : ViewModel() {
 
                 if (anyFailure) {
                     printerError = "Gagal mencetak pesanan: ${errors.joinToString(", ")}"
+                    showKitchenPrintToast(context, printerError)
+                } else {
+                    showKitchenPrintToast(context, null)
                 }
             } catch (e: Throwable) {
                 Log.e("HomeViewModel", "Gagal mencetak tiket dapur/bar: ${e.message}", e)
                 printerError = "Terjadi kesalahan saat mencetak: ${e.message}"
+                showKitchenPrintToast(context, printerError)
             } finally {
                 isPrinting = false
             }
@@ -2214,8 +2220,10 @@ class HomeViewModel : ViewModel() {
 
         itemsToPrint = items
         isPrintingFromHistory = isHistory
-        if (!isHistory && currentPrintTransactionNo == null) {
-            currentPrintTransactionNo = lastTransaction?.transaction?.transactionNo
+        if (!isHistory) {
+            // Nomor hanya milik keranjang ini (bila sudah jadi draft), bukan transaksi sebelumnya
+            historyKitchenTransaction = null
+            currentPrintTransactionNo = heldOrders.find { it.id == currentDraftId }?.transactionNo
         }
         
         var totalChanges = 0
@@ -2332,6 +2340,7 @@ class HomeViewModel : ViewModel() {
         userName: String = "",
         outletName: String = "",
         orderRemark: String? = null,
+        cartInfo: KitchenPrintInfo = KitchenPrintInfo(),
         onAutoFinishCheckout: (() -> Unit)? = null,
         onUpdateActiveCart: (List<id.my.matahati.pos.model.CartItem>) -> Unit
     ) {
@@ -2414,6 +2423,12 @@ class HomeViewModel : ViewModel() {
             } else {
                 orderRemark?.trim()?.ifBlank { null }
             }
+            currentPrintInfo = if (isPrintingFromHistory) {
+                val trx = lastTransaction?.transaction
+                KitchenPrintInfo(trx?.orderNote, trx?.customerName, trx?.orderType, trx?.tableName)
+            } else {
+                cartInfo
+            }
             if (isPrintingFromHistory) {
                 // Transaksi tersimpan/dibayar: beri tahu server agar itemnya muncul di tab Pesanan.
                 sendHistoryTransactionToKitchen()
@@ -2423,12 +2438,7 @@ class HomeViewModel : ViewModel() {
             currentPrintType = if (type == "PERUBAHAN") "PERUBAHAN PESANAN" else "CETAK ULANG PESANAN"
             showKitchenPrintDialog = false
             if (context != null && !isShowPrintPreviewEnabled(context)) {
-                printKitchenTickets(
-                    context = context,
-                    tickets = snapshotTickets,
-                    orderNote = lastTransaction?.transaction?.orderNote,
-                    orderRemark = currentPrintRemark
-                )
+                printKitchenTickets(context, snapshotTickets)
                 closeSimulatedReceipt(context, userName, outletName, onAutoFinishCheckout)
             } else {
                 showSimulatedReceipt = true
@@ -2684,3 +2694,11 @@ class HomeViewModel : ViewModel() {
     // Pesanan Real-Time (layar dapur): data & status centang per item dari api/pos/kitchen-orders
     val pesananRealtime = PesananRealtimeState(viewModelScope)
 }
+
+/** Keterangan yang dicetak di tiket dapur selain daftar item. */
+data class KitchenPrintInfo(
+    val orderNote: String? = null,
+    val customerName: String? = null,
+    val orderType: String? = null,
+    val tableName: String? = null
+)
