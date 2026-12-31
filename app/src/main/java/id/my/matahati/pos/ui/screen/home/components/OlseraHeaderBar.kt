@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,35 +86,42 @@ fun OlseraHeaderBar(
 
                 Spacer(modifier = Modifier.width(4.dp))
 
-                HeaderTabItem(
-                    label = if (selectedTable.isBlank()) "Meja" else selectedTable,
-                    isSelected = selectedTable.isNotBlank(),
-                    onClick = onTableClick
-                )
-                val orderTypeTabLabel = when {
-                    selectedOrderType.isBlank() -> "In/Aw"
-                    selectedOrderType.uppercase() == "TAKE_AWAY" || selectedOrderType.uppercase() == "TAKEAWAY" || selectedOrderType.uppercase().contains("TAKE") -> "TAKE-AWAY / OFFLINE"
-                    else -> selectedOrderType
+                // Tab bisa digeser bila tidak muat, agar tidak terjepit saat remark diisi
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp) // ruang untuk titik merah
+                ) {
+                    HeaderTabItem(
+                        label = if (selectedTable.isBlank()) "Meja" else selectedTable,
+                        isSelected = selectedTable.isNotBlank(),
+                        onClick = onTableClick
+                    )
+                    val orderTypeTabLabel = when {
+                        selectedOrderType.isBlank() -> "In/Aw"
+                        selectedOrderType.uppercase() == "TAKE_AWAY" || selectedOrderType.uppercase() == "TAKEAWAY" || selectedOrderType.uppercase().contains("TAKE") -> "TAKE-AWAY / OFFLINE"
+                        else -> selectedOrderType
+                    }
+                    HeaderTabItem(
+                        label = orderTypeTabLabel,
+                        isSelected = selectedOrderType.isNotBlank(),
+                        onClick = onInAwayClick
+                    )
+                    HeaderTabItem(
+                        label = "Pesanan",
+                        isSelected = false,
+                        showRedDot = hasActivePesanan,
+                        onClick = onPesananClick
+                    )
+                    val remarkTabLabel = if (remark.isNotBlank()) "Remark ($remark)" else "Remark"
+                    HeaderTabItem(
+                        label = remarkTabLabel,
+                        isSelected = remark.isNotBlank(),
+                        onClick = onRemarkClick
+                    )
                 }
-                HeaderTabItem(
-                    label = orderTypeTabLabel,
-                    isSelected = selectedOrderType.isNotBlank(),
-                    onClick = onInAwayClick
-                )
-                HeaderTabItem(
-                    label = "Pesanan",
-                    isSelected = false,
-                    showRedDot = hasActivePesanan,
-                    onClick = onPesananClick
-                )
-                val remarkTabLabel = if (remark.isNotBlank()) "Remark ($remark)" else "Remark"
-                HeaderTabItem(
-                    label = remarkTabLabel,
-                    isSelected = remark.isNotBlank(),
-                    onClick = onRemarkClick
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
 
                 Box(
                     modifier = Modifier
@@ -457,7 +466,10 @@ fun HeaderTabItem(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = label,
+                text = label.replace('\n', ' '), // remark banyak baris digabung agar terpotong "..."
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 160.dp),
                 fontSize = 12.sp,
                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                 color = if (isActive) OlseraBlueHeader else Color.White
