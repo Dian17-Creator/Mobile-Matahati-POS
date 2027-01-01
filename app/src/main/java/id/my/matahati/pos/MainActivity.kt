@@ -142,6 +142,8 @@ class MainActivity : ComponentActivity() {
                                 .remove("role_cashier")
                                 .remove("role_captain")
                                 .apply()
+                            // Logout sengaja: keranjang tidak dibawa ke sesi berikutnya
+                            id.my.matahati.pos.ui.screen.home.CartAutoSave.clear(this@MainActivity)
                             token = null
                         }
                     )

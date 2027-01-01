@@ -128,7 +128,7 @@ data class Product(
                 "ROTI", "NASI", "MIE", "AYAM", "BURGER", "PIZZA", "SNACK", "PISANG",
                 "MARTABAK", "DONUT", "DONAT", "CAKE", "PANCAKE", "WAFFLE", "PASTA",
                 "GEPREK", "IKAN", "BOLA", "KENTANG", "CHICKEN", "FRIES", "TOAST",
-                "TOPING", "TOPPING", "CEMILAN", "MAKANAN", "FOOD", "DESSERT", "TAHU"
+                "TOPING", "TOPPING", "CEMILAN", "MAKANAN", "FOOD", "DESSERT", "TAHU", "ROPANG"
             )
 
             val isFoodCategory = cNameUpper.contains("MAKANAN") || cNameUpper.contains("FOOD") ||
