@@ -158,6 +158,63 @@ fun HomeScreen(
     
     val cartItems = remember { mutableStateListOf<CartItem>() }
 
+    // Simpan otomatis keranjang di perangkat, lalu pulihkan saat aplikasi dibuka lagi (mis. setelah force close).
+    val currentOutletId by androidx.compose.runtime.rememberUpdatedState(activeNidOutlet)
+    LaunchedEffect(Unit) {
+        val saved = CartAutoSave.load(context)
+        if (saved != null && cartItems.isEmpty() && saved.outletId == currentOutletId) {
+            cartItems.addAll(saved.items)
+            orderType = saved.orderType
+            viewModel.selectedTable = saved.tableName
+            viewModel.visitorCount = saved.visitorCount
+            orderNote = saved.orderNote
+            orderRemark = saved.orderRemark
+            selectedCustomer = saved.customer
+            selectedVoucher = saved.voucher
+            manualDiscountInput = saved.manualDiscount
+            viewModel.isManualTaxExempt = saved.isTaxExempt
+            viewModel.shippingCost = saved.shippingCost
+            viewModel.shippingCourier = saved.shippingCourier
+            viewModel.currentDraftId = saved.draftId
+            viewModel.savedDraftDpAmount = saved.draftDpAmount
+            viewModel.savedDraftPaymentId = saved.draftPaymentId
+            viewModel.savedDraftPaymentDualId = saved.draftPaymentDualId
+            android.widget.Toast.makeText(context, "Keranjang sebelumnya dipulihkan", android.widget.Toast.LENGTH_SHORT).show()
+        }
+
+        // Transaksi yang sudah berhasil tidak boleh dipulihkan, walau keranjangnya belum dikosongkan.
+        var isSubmitted = false
+        snapshotFlow {
+            if (viewModel.showSuccessDialog || viewModel.transactionSuccessMessage != null) isSubmitted = true
+            if (cartItems.isEmpty()) isSubmitted = false
+            if (cartItems.isEmpty() || isSubmitted) {
+                null
+            } else {
+                CartSnapshot(
+                    outletId = currentOutletId,
+                    items = cartItems.toList(),
+                    orderType = orderType,
+                    tableName = viewModel.selectedTable,
+                    visitorCount = viewModel.visitorCount,
+                    orderNote = orderNote,
+                    orderRemark = orderRemark,
+                    customer = selectedCustomer,
+                    voucher = selectedVoucher,
+                    manualDiscount = manualDiscountInput,
+                    isTaxExempt = viewModel.isManualTaxExempt,
+                    shippingCost = viewModel.shippingCost,
+                    shippingCourier = viewModel.shippingCourier,
+                    draftId = viewModel.currentDraftId,
+                    draftDpAmount = viewModel.savedDraftDpAmount,
+                    draftPaymentId = viewModel.savedDraftPaymentId,
+                    draftPaymentDualId = viewModel.savedDraftPaymentDualId
+                )
+            }
+        }.collect { snapshot ->
+            if (snapshot == null) CartAutoSave.clear(context) else CartAutoSave.save(context, snapshot)
+        }
+    }
+
     // Keranjang dikosongkan = percobaan bayar sebelumnya sudah ditinggalkan. Pesanan berikutnya, walau isinya
     // sama persis, harus memakai client_request_id baru agar tidak dianggap pengulangan oleh backend.
     LaunchedEffect(Unit) {

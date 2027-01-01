@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,8 +60,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -138,8 +143,20 @@ fun OlseraEditItemPanel(
         color = OlseraPanelBg,
         shadowElevation = 16.dp
     ) {
+        // Saat keyboard muncul, isi panel menyusut setinggi keyboard agar form catatan tidak tertutup
+        val isKeyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val bodyScrollState = rememberScrollState()
+        var isNoteFocused by remember { mutableStateOf(false) }
+
+        // Catatan ada di paling bawah: ikut gulir selama fokus, termasuk saat tinggi area berubah
+        LaunchedEffect(isNoteFocused, bodyScrollState.maxValue) {
+            if (isNoteFocused) bodyScrollState.animateScrollTo(bodyScrollState.maxValue)
+        }
+
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
         ) {
             // =========================================================
             // 1. TOP HEADER: Tabs & Close Button X
@@ -207,7 +224,7 @@ fun OlseraEditItemPanel(
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(bodyScrollState),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 // =====================================================
@@ -567,7 +584,9 @@ fun OlseraEditItemPanel(
                             fontWeight = FontWeight.Bold,
                             color = OlseraTextLight
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isNoteFocused = it.isFocused },
                         singleLine = false,
                         minLines = 2,
                         maxLines = 4,
@@ -603,7 +622,8 @@ fun OlseraEditItemPanel(
                         .navigationBarsPadding()
                 ) {
                     // 6. ACTION BUTTONS ROW: Split, Multi Split, Batal
-                    Row(
+                    // Disembunyikan saat keyboard tampil agar area catatan lebih lega
+                    if (!isKeyboardVisible) Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 12.dp),
