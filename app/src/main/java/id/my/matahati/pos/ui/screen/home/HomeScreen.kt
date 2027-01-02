@@ -331,7 +331,7 @@ fun HomeScreen(
                 validationWarningMessage = "Status shift belum bisa dicek. Periksa WiFi, tunggu sebentar, lalu coba lagi."
                 shiftViewModel.checkCurrentShift(activeNidOutlet, context = context)
             } else if (shiftViewModel.currentShift == null) {
-                validationWarningMessage = "Kasir belum memulai shift. Buka shift sekarang dengan kas awal 0?"
+                validationWarningMessage = "zKasir belum memulai shift. Buka shift sekarang dengan kas awal 0?"
             } else {
                 val prefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
                 val isConfirmEnabled = prefs.getBoolean("confirm_order_before_payment", false)
