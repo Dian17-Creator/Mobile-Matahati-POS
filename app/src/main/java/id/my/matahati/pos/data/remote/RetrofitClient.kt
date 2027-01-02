@@ -69,6 +69,12 @@ object RetrofitClient {
         .retryOnConnectionFailure(false)
         .build()
 
+    // Setelah jaringan putus, koneksi lama di pool bisa sudah mati tetapi masih dipakai ulang.
+    // Dipanggil saat muat ulang agar request berikutnya membuka koneksi baru. Jangan dari main thread.
+    fun dropIdleConnections() {
+        okHttpClient.connectionPool.evictAll()
+    }
+
     val apiService: ApiService by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.my.matahati.pos.model.TransactionDetailModel
 import id.my.matahati.pos.model.TransactionModel
+import id.my.matahati.pos.model.comboItemsFor
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -43,7 +44,8 @@ fun TransactionDetailScreen(
     onItemVoidRefundClick: ((TransactionDetailModel?) -> Unit)? = null,
     onSettlePaymentClick: (() -> Unit)? = null,
     isTablet: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    products: List<id.my.matahati.pos.model.Product> = emptyList()
 ) {
     val context = LocalContext.current
     val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID")).apply {
@@ -345,6 +347,14 @@ fun TransactionDetailScreen(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium
                                 )
+                                products.comboItemsFor(item.productId).forEach { comboItem ->
+                                    Text(
+                                        text = "${comboItem.qty * item.quantity} x ${comboItem.name}",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF475569),
+                                        modifier = Modifier.padding(start = 8.dp, top = 1.dp)
+                                    )
+                                }
                                 if (item.qtyVoid > 0 || item.qtyRefund > 0) {
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

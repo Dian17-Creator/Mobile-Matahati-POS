@@ -16,12 +16,14 @@ data class OpenShiftRequest(
 
 data class CloseShiftRequest(
     @SerializedName("nactual_cash") val actualCash: Double,
-    @SerializedName("nid_user") val userId: Int? = null
+    @SerializedName("nid_user") val userId: Int? = null,
+    @SerializedName("nid_outlet") val outletId: Int? = null
 )
 
 data class CashMovementRequest(
     @SerializedName("amount") val amount: Double,
-    @SerializedName("nid_user") val userId: Int? = null
+    @SerializedName("nid_user") val userId: Int? = null,
+    @SerializedName("nid_outlet") val outletId: Int? = null
 )
 
 data class ShiftResponse(
