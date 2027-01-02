@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -57,7 +58,8 @@ fun OlseraProductGrid(
     compact: Boolean = false,
     orderType: String = "",
     isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    imageReloadKey: Int = 0
 ) {
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -95,6 +97,7 @@ fun OlseraProductGrid(
                     product = product,
                     orderType = orderType,
                     compact = compact,
+                    imageReloadKey = imageReloadKey,
                     onClick = { onAddToCart(product) }
                 )
             }
@@ -133,7 +136,8 @@ fun OlseraProductCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     orderType: String = "",
-    compact: Boolean = false
+    compact: Boolean = false,
+    imageReloadKey: Int = 0
 ) {
     val isOnline = orderType.equals("ONLINE", ignoreCase = true)
     val displayPrice = product.getPriceForOrderType(orderType)
@@ -161,7 +165,7 @@ fun OlseraProductCard(
                     .background(if (fullUrl.isNullOrBlank()) AppPrimaryMuted else Color(0xFFFDFDFD)),
                 contentAlignment = Alignment.Center
             ) {
-                if (!fullUrl.isNullOrBlank()) {
+                if (!fullUrl.isNullOrBlank()) key(imageReloadKey) {
                     SubcomposeAsyncImage(
                         model = fullUrl,
                         contentDescription = product.name,

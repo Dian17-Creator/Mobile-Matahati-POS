@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.my.matahati.pos.model.TransactionData
+import id.my.matahati.pos.model.comboItemsFor
 import id.my.matahati.pos.model.redeemedLabelFor
 import id.my.matahati.pos.ui.theme.AppPrimaryColor
 import java.text.NumberFormat
@@ -37,6 +38,7 @@ fun ReceiptDialog(
     isPrintPreviewEnabled: Boolean = true,
     isPdfDialogEnabled: Boolean = true,
     taxSetting: id.my.matahati.pos.model.TaxSettingItem? = null,
+    products: List<id.my.matahati.pos.model.Product> = emptyList(),
     onDismiss: () -> Unit
 ) {
     val trx = transactionData.transaction ?: return
@@ -176,6 +178,17 @@ fun ReceiptDialog(
                                         if (item.isReward) {
                                             Text(text = "    ${trx.redeemedLabelFor(item)}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
+                                        if (!item.note.isNullOrBlank()) {
+                                            val (cleanNote, _) = id.my.matahati.pos.model.CartItem.parseNoteAndSentQty(item.note)
+                                            if (cleanNote.isNotBlank()) {
+                                                Text(
+                                                    text = "Note: $cleanNote",
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = 11.sp,
+                                                    color = Color.DarkGray
+                                                )
+                                            }
+                                        }
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text(
                                                 text = "    Rp ${formatStringNum(item.price)} x${item.quantity}",
@@ -188,16 +201,12 @@ fun ReceiptDialog(
                                                 fontSize = 12.sp
                                             )
                                         }
-                                        if (!item.note.isNullOrBlank()) {
-                                            val (cleanNote, _) = id.my.matahati.pos.model.CartItem.parseNoteAndSentQty(item.note)
-                                            if (cleanNote.isNotBlank()) {
-                                                Text(
-                                                    text = "Note: $cleanNote",
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontSize = 11.sp,
-                                                    color = Color.DarkGray
-                                                )
-                                            }
+                                        products.comboItemsFor(item.productId).forEach { comboItem ->
+                                            Text(
+                                                text = "${comboItem.qty * item.quantity}x ${comboItem.name.uppercase()}",
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 12.sp
+                                            )
                                         }
                                     }
                                 }

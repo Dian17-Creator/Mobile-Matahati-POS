@@ -331,7 +331,7 @@ fun HomeScreen(
                 validationWarningMessage = "Status shift belum bisa dicek. Periksa WiFi, tunggu sebentar, lalu coba lagi."
                 shiftViewModel.checkCurrentShift(activeNidOutlet, context = context)
             } else if (shiftViewModel.currentShift == null) {
-                validationWarningMessage = "Kasir belum memulai shift. Silakan buka shift terlebih dahulu di menu Shift."
+                validationWarningMessage = "Kasir belum memulai shift. Buka shift sekarang dengan kas awal 0?"
             } else {
                 val prefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
                 val isConfirmEnabled = prefs.getBoolean("confirm_order_before_payment", false)
@@ -343,6 +343,27 @@ fun HomeScreen(
             }
         } else {
             validationWarningMessage = "Keranjang belanja masih kosong"
+        }
+    }
+
+    val switchOperator: (id.my.matahati.pos.model.PosUser) -> Unit = { user ->
+        // Operator lama harus dibaca sebelum selectedServedBy diganti.
+        shiftViewModel.requestOperatorSwitch(
+            outletId = activeNidOutlet,
+            oldUserId = viewModel.selectedServedBy?.nidUser,
+            newUserId = user.nidUser
+        ) {
+            viewModel.selectedServedBy = user
+            shiftViewModel.activeUserId = user.nidUser
+            context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE).edit()
+                .putString("user_name", user.name)
+                .putString("user_id", user.nidUser.toString())
+                .apply()
+            viewModel.fetchData(activeNidOutlet)
+            viewModel.fetchProducts(activeNidOutlet)
+            viewModel.fetchHeldOrders(activeNidOutlet)
+            shiftViewModel.checkCurrentShift(activeNidOutlet, context, userId = user.nidUser)
+            shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = user.nidUser)
         }
     }
 
@@ -994,7 +1015,8 @@ fun HomeScreen(
                                                     onSettlePaymentClick = {
                                                         showSettlePaymentDialog = true
                                                     },
-                                                    modifier = Modifier.fillMaxSize()
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    products = viewModel.products
                                                 )
                                             } else {
                                                 Column(modifier = Modifier.fillMaxSize()) {
@@ -1082,7 +1104,8 @@ fun HomeScreen(
                                         onSettlePaymentClick = {
                                             showSettlePaymentDialog = true
                                         },
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier.fillMaxSize(),
+                                        products = viewModel.products
                                     )
                                 }
                             }
@@ -1191,20 +1214,7 @@ fun HomeScreen(
                                     userId = userId,
                                     userName = viewModel.selectedServedBy?.name ?: userName,
                                     activeServedBy = viewModel.selectedServedBy,
-                                    onOperatorChanged = { newOperator ->
-                                        viewModel.selectedServedBy = newOperator
-                                        shiftViewModel.activeUserId = newOperator.nidUser
-                                        val sharedPrefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
-                                        sharedPrefs.edit()
-                                            .putString("user_name", newOperator.name)
-                                            .putString("user_id", newOperator.nidUser.toString())
-                                            .apply()
-                                        viewModel.fetchData(activeNidOutlet)
-                                        viewModel.fetchProducts(activeNidOutlet)
-                                        viewModel.fetchHeldOrders(activeNidOutlet)
-                                        shiftViewModel.checkCurrentShift(activeNidOutlet, context, userId = newOperator.nidUser)
-                                        shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = newOperator.nidUser)
-                                    },
+                                    onOperatorChanged = switchOperator,
                                     modifier = Modifier.padding(innerPadding)
                                 )
                             }
@@ -1340,6 +1350,7 @@ fun HomeScreen(
                                                 },
                                                 onCheckoutClick = triggerCheckout,
                                                 selectedCustomerName = customerHeaderLabel,
+                                                orderRemark = orderRemark,
                                                 onCustomerSelected = { customer ->
                                                     selectedCustomer = customer
                                                 },
@@ -1536,6 +1547,7 @@ fun HomeScreen(
                                                             orderType = orderType,
                                                             isRefreshing = viewModel.isLoading,
                                                             onRefresh = { viewModel.fetchData(activeNidOutlet, selectedCustomer?.id) },
+                                                            imageReloadKey = viewModel.imageReloadKey,
                                                             modifier = Modifier
                                                                 .weight(1f)
                                                                 .fillMaxWidth()
@@ -1892,6 +1904,7 @@ fun HomeScreen(
                                                                 orderType = orderType,
                                                                 isRefreshing = viewModel.isLoading,
                                                                 onRefresh = { viewModel.fetchData(activeNidOutlet, selectedCustomer?.id) },
+                                                                imageReloadKey = viewModel.imageReloadKey,
                                                                 modifier = Modifier.fillMaxSize()
                                                             )
                                                         }
@@ -2171,6 +2184,7 @@ fun HomeScreen(
                                                         triggerCheckout()
                                                     },
                                                     selectedCustomerName = customerHeaderLabel,
+                                                    orderRemark = orderRemark,
                                                     onCustomerSelected = { customer ->
                                                         selectedCustomer = customer
                                                     },
@@ -2613,19 +2627,8 @@ fun HomeScreen(
             users = viewModel.servedByUsers,
             selectedUser = viewModel.selectedServedBy,
             onUserSelected = { user ->
-                viewModel.selectedServedBy = user
-                shiftViewModel.activeUserId = user.nidUser
                 viewModel.showServedByDialog = false
-                val sharedPrefs = context.getSharedPreferences("pos_prefs", android.content.Context.MODE_PRIVATE)
-                sharedPrefs.edit()
-                    .putString("user_name", user.name)
-                    .putString("user_id", user.nidUser.toString())
-                    .apply()
-                viewModel.fetchData(activeNidOutlet)
-                viewModel.fetchProducts(activeNidOutlet)
-                viewModel.fetchHeldOrders(activeNidOutlet)
-                shiftViewModel.checkCurrentShift(activeNidOutlet, context, userId = user.nidUser)
-                shiftViewModel.fetchShiftHistory(activeNidOutlet, date = selectedStartDate, context = context, userId = user.nidUser)
+                switchOperator(user)
             },
             onVerifyPassword = { targetUser, password ->
                 try {
@@ -2669,6 +2672,8 @@ fun HomeScreen(
             onDismiss = { viewModel.showServedByDialog = false }
         )
     }
+
+    ShiftHandoverDialogs(shiftViewModel)
 
     // =============================================================
     // CASHIER CONFIRMATION & PAYMENT SCREEN
@@ -2911,12 +2916,12 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { viewModel.showShiftNotStartedDialog = false },
             title = { Text("Shift Belum Dimulai", fontWeight = FontWeight.Bold) },
-            text = { Text("Kasir belum memulai shift. Silakan buka shift terlebih dahulu untuk dapat melakukan transaksi.") },
+            text = { Text("Kasir belum memulai shift. Buka shift sekarang dengan kas awal 0?") },
             confirmButton = {
                 Button(
                     onClick = {
                         viewModel.showShiftNotStartedDialog = false
-                        currentScreen = "shift"
+                        shiftViewModel.quickOpenShift(activeNidOutlet, viewModel.selectedServedBy?.nidUser)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AppPrimaryColor)
                 ) {
@@ -2937,8 +2942,25 @@ fun HomeScreen(
             title = { Text("Peringatan") },
             text = { Text(validationWarningMessage ?: "") },
             confirmButton = {
-                TextButton(onClick = { validationWarningMessage = null }) {
-                    Text("OK")
+                if (validationWarningMessage?.startsWith("Kasir belum memulai shift") == true) {
+                    Button(
+                        onClick = {
+                            validationWarningMessage = null
+                            shiftViewModel.quickOpenShift(activeNidOutlet, viewModel.selectedServedBy?.nidUser)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = AppPrimaryColor)
+                    ) { Text("Buka Shift", color = Color.White, fontWeight = FontWeight.Bold) }
+                } else {
+                    TextButton(onClick = { validationWarningMessage = null }) {
+                        Text("OK")
+                    }
+                }
+            },
+            dismissButton = {
+                if (validationWarningMessage?.startsWith("Kasir belum memulai shift") == true) {
+                    TextButton(onClick = { validationWarningMessage = null }) {
+                        Text("Batal")
+                    }
                 }
             }
         )
@@ -3349,6 +3371,7 @@ fun HomeScreen(
                 isPrintPreviewEnabled = viewModel.isShowPrintPreviewEnabled(context),
                 isPdfDialogEnabled = viewModel.isShowPdfDialogEnabled(context),
                 taxSetting = viewModel.activeTaxSetting,
+                products = viewModel.products,
                 onPrint = {
                     if (viewModel.selectedPrinterAddress == null) {
                         viewModel.openPrinterSelection(printerManager)

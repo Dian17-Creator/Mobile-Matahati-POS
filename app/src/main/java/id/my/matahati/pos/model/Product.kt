@@ -30,6 +30,10 @@ data class ComboItem(
     val qty: Int
 )
 
+/** Isi paket kombo sebuah produk; kosong bila produk bukan kombo atau tidak ada di katalog. */
+fun List<Product>.comboItemsFor(productId: String): List<ComboItem> =
+    find { it.id == productId }?.takeIf { it.isCombo }?.comboItems.orEmpty()
+
 data class ProductDto(
     @SerializedName("nid")
     val nid: Int,

@@ -16,11 +16,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.my.matahati.pos.model.TransactionModel
+
+/** Remark lebih mudah dikenali kasir daripada nomor transaksi; banyak baris digabung jadi satu. */
+private fun heldOrderTitle(order: TransactionModel): String =
+    order.orderRemark?.trim()?.replace('\n', ' ')?.ifBlank { null } ?: order.transactionNo
 
 @Composable
 fun HeldOrdersDialog(
@@ -133,10 +138,13 @@ fun HeldOrdersDialog(
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Text(
-                                                        text = order.transactionNo,
+                                                        text = heldOrderTitle(order),
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 15.sp,
-                                                        color = Color.Black
+                                                        color = Color.Black,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false)
                                                     )
                                                     Text(
                                                         text = formatDateTime(order.transactionDate),
@@ -266,10 +274,12 @@ fun HeldOrdersDialog(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    text = order.transactionNo,
+                                                    text = heldOrderTitle(order),
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 14.sp,
                                                     color = Color.Black,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f, fill = false)
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))

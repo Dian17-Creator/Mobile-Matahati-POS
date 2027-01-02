@@ -613,6 +613,8 @@ class HomeViewModel : ViewModel() {
 
     var isLoading by mutableStateOf(false)
         private set
+    var imageReloadKey by mutableStateOf(0)
+        private set
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
@@ -687,12 +689,13 @@ class HomeViewModel : ViewModel() {
                 isOrderTypeSelected = isOrderTypeSelectedByUser,
                 paymentMethods = paymentMethods,
                 taxSetting = taxSetting,
-                autoCut = receiptPrinter?.autoCut ?: true
+                autoCut = receiptPrinter?.autoCut ?: true,
+                products = products
             )
-            
+
             val result = connectionManager.printData(receiptPrinter, receiptBytes)
             if (result.isFailure) {
-                printerError = "Gagal mencetak struk: ${result.exceptionOrNull()?.message ?: "Cek koneksi printer"}"
+                printerError = "Gagal mencetak struk:${result.exceptionOrNull()?.message ?: "Cek koneksi printer"}"
             }
             isPrinting = false
         }
@@ -964,10 +967,15 @@ class HomeViewModel : ViewModel() {
             products.clear()
             customers.clear()
         }
+        // Gambar produk yang gagal dimuat dicoba lagi setiap muat ulang.
+        imageReloadKey++
         fetchDataJob = viewModelScope.launch {
             isLoading = true
             errorMessage = null
             try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    RetrofitClient.dropIdleConnections()
+                }
                 val outletIdInt = nidOutlet?.toIntOrNull()
                 loadTaxSettings(outletIdInt)
                 loadPassKeySettings(outletIdInt)

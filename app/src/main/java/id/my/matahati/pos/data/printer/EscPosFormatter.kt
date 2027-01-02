@@ -2,6 +2,7 @@ package id.my.matahati.pos.data.printer
 
 import id.my.matahati.pos.model.CartItem
 import id.my.matahati.pos.model.TransactionData
+import id.my.matahati.pos.model.comboItemsFor
 import id.my.matahati.pos.model.redeemedLabelFor
 import id.my.matahati.pos.model.getCashCancellationAmount
 import id.my.matahati.pos.model.getExpectedCashAmount
@@ -37,7 +38,8 @@ class EscPosFormatter(private val cols: Int = 32) {
         isOrderTypeSelected: Boolean = true,
         paymentMethods: List<id.my.matahati.pos.model.PaymentMethod> = emptyList(),
         taxSetting: id.my.matahati.pos.model.TaxSettingItem? = null,
-        autoCut: Boolean = true
+        autoCut: Boolean = true,
+        products: List<id.my.matahati.pos.model.Product> = emptyList()
     ): ByteArray {
         val trx = data.transaction ?: return byteArrayOf()
         val details = data.details ?: emptyList()
@@ -127,11 +129,7 @@ class EscPosFormatter(private val cols: Int = 32) {
                 out.addAll("    ${trx.redeemedLabelFor(item)}\n".toByteArray().toList())
             }
 
-            val qtyLine = "    Rp. ${formatNum(item.price)}  x${item.quantity}"
-            val subtotalLine = "Rp. ${formatNum(item.subtotal)}"
-            
-            out.addAll(drawTwoColumns(qtyLine, subtotalLine).toByteArray().toList())
-            
+            // Catatan tepat di bawah nama, supaya tidak terbaca sebagai catatan isi kombo
             if (!item.note.isNullOrBlank()) {
                 val (cleanNote, _) = CartItem.parseNoteAndSentQty(item.note)
                 if (cleanNote.isNotBlank()) {
@@ -139,6 +137,17 @@ class EscPosFormatter(private val cols: Int = 32) {
                     wrappedNote.forEach { line ->
                         out.addAll("  $line\n".toByteArray().toList())
                     }
+                }
+            }
+
+            val qtyLine = "    Rp. ${formatNum(item.price)}  x${item.quantity}"
+            val subtotalLine = "Rp. ${formatNum(item.subtotal)}"
+
+            out.addAll(drawTwoColumns(qtyLine, subtotalLine).toByteArray().toList())
+
+            products.comboItemsFor(item.productId).forEach { comboItem ->
+                wrapText("${comboItem.qty * item.quantity}x ${comboItem.name.uppercase()}", cols).forEach { line ->
+                    out.addAll("$line\n".toByteArray().toList())
                 }
             }
         }

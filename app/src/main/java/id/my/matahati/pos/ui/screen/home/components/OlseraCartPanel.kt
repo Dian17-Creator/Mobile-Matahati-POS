@@ -135,7 +135,8 @@ fun OlseraCartPanel(
     onRedeemedRewardClick: (Int) -> Unit = {},
     shippingCost: Double = 0.0,
     onShippingClick: () -> Unit = {},
-    onRemoveShippingClick: () -> Unit = {}
+    onRemoveShippingClick: () -> Unit = {},
+    orderRemark: String = ""
 ) {
     val subtotal = cartItems.sumOf { it.totalPrice }
     val totalAmount = if (grandTotal > 0) grandTotal else (subtotal - discountAmount - rewardDiscountAmount).coerceAtLeast(0.0) + shippingCost
@@ -220,6 +221,17 @@ fun OlseraCartPanel(
                                     textAlign = TextAlign.Center
                                 )
                             }
+                        }
+                        // Remark di bawah nama, satu baris agar daftar item tidak terdorong
+                        if (orderRemark.isNotBlank()) {
+                            Text(
+                                text = orderRemark.trim().replace('\n', ' '),
+                                fontSize = 11.sp,
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 

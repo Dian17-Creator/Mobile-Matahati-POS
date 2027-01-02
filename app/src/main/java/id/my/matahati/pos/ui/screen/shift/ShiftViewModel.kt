@@ -24,6 +24,7 @@ import id.my.matahati.pos.model.OpenShiftRequest
 import id.my.matahati.pos.model.PrinterRole
 import id.my.matahati.pos.model.PrinterType
 import id.my.matahati.pos.model.ShiftResponse
+import id.my.matahati.pos.model.getExpectedCashAmount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -158,7 +159,7 @@ class ShiftViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val request = CashMovementRequest(amount = amount, userId = targetUserId)
+                val request = CashMovementRequest(amount = amount, userId = targetUserId, outletId = outletId?.toIntOrNull())
                 val response = RetrofitClient.apiService.cashIn(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = response.body()?.data
@@ -191,7 +192,7 @@ class ShiftViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val request = CashMovementRequest(amount = amount, userId = targetUserId)
+                val request = CashMovementRequest(amount = amount, userId = targetUserId, outletId = outletId?.toIntOrNull())
                 val response = RetrofitClient.apiService.cashOut(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = response.body()?.data
@@ -229,7 +230,7 @@ class ShiftViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val request = CloseShiftRequest(actualCash = actualCashAmount, userId = targetUserId)
+                val request = CloseShiftRequest(actualCash = actualCashAmount, userId = targetUserId, outletId = outletId?.toIntOrNull())
                 val response = RetrofitClient.apiService.closeShift(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     currentShift = null
@@ -278,6 +279,198 @@ class ShiftViewModel : ViewModel() {
                 if (isActive) isHistoryLoading = false
             }
         }
+    }
+
+    // ---- Serah terima shift saat ganti operator ----
+
+    private data class Handover(
+        val outletId: Int,
+        val oldUserId: Int,
+        val newUserId: Int,
+        val onSwitch: () -> Unit
+    )
+
+    private var pendingHandover by mutableStateOf<Handover?>(null)
+
+    val isHandoverPromptVisible: Boolean get() = pendingHandover != null
+
+    private var pendingOpen by mutableStateOf<Handover?>(null)
+
+    /** Tawaran buka shift bila operator lama sudah tidak punya shift yang terbuka. */
+    val isOpenShiftPromptVisible: Boolean get() = pendingOpen != null
+
+    var isHandoverBusy by mutableStateOf(false)
+        private set
+
+    var handoverMessage by mutableStateOf<String?>(null)
+
+    /**
+     * Ganti operator. Bila operator lama masih punya shift OPEN di outlet ini, tampilkan
+     * pilihan serah terima dulu. Bila sudah ditutup, tawarkan buka shift untuk operator baru.
+     * [onSwitch] selalu dipanggil, apa pun pilihannya.
+     */
+    fun requestOperatorSwitch(outletId: String?, oldUserId: Int?, newUserId: Int, onSwitch: () -> Unit) {
+        val parsedOutlet = outletId?.toIntOrNull()
+        if (parsedOutlet == null || oldUserId == null || oldUserId == newUserId) {
+            onSwitch()
+            return
+        }
+        isHandoverBusy = true
+        viewModelScope.launch {
+            try {
+                val handover = Handover(parsedOutlet, oldUserId, newUserId, onSwitch)
+                if (fetchOpenShift(parsedOutlet, oldUserId) != null) {
+                    pendingHandover = handover
+                } else if (!offerOpenShift(handover)) {
+                    onSwitch()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ShiftViewModel", "Error requestOperatorSwitch: ${e.message}", e)
+                onSwitch()
+                handoverMessage = "Operator sudah diganti, tetapi status shift operator sebelumnya tidak bisa dicek. Periksa di menu Shift."
+            } finally {
+                isHandoverBusy = false
+            }
+        }
+    }
+
+    /** Pilihan "Tidak": ganti operator tanpa menyentuh data shift. */
+    fun skipHandover() {
+        val handover = pendingHandover ?: return
+        pendingHandover = null
+        handover.onSwitch()
+    }
+
+    /** Pilihan "Ya": tutup shift lama dengan kas yang diharapkan, lalu buka shift operator baru dengan kas 0. */
+    fun confirmHandover() {
+        val handover = pendingHandover ?: return
+        pendingHandover = null
+        isHandoverBusy = true
+        viewModelScope.launch {
+            var isOldShiftClosed = false
+            var isSwitchDeferred = false
+            try {
+                // Ambil ulang supaya nominal kas memakai transaksi terbaru.
+                val oldShift = fetchOpenShift(handover.outletId, handover.oldUserId)
+                if (oldShift == null) {
+                    // Ditutup selagi pop-up terbuka (mis. dari perangkat lain).
+                    isSwitchDeferred = offerOpenShift(handover)
+                    if (!isSwitchDeferred) {
+                        handoverMessage = "Shift operator sebelumnya sudah ditutup. Buka shift baru di menu Shift."
+                    }
+                    return@launch
+                }
+                val cash = (oldShift.expectedCash ?: oldShift.getExpectedCashAmount()).coerceAtLeast(0.0)
+
+                val closeResponse = RetrofitClient.apiService.closeShift(
+                    CloseShiftRequest(actualCash = cash, userId = handover.oldUserId, outletId = handover.outletId)
+                )
+                if (!closeResponse.isSuccessful || closeResponse.body()?.success != true) {
+                    handoverMessage = "Shift sebelumnya belum ditutup: " +
+                        parseError(closeResponse.errorBody()?.string(), closeResponse.code())
+                    return@launch
+                }
+                isOldShiftClosed = true
+
+                if (fetchOpenShift(handover.outletId, handover.newUserId) != null) {
+                    handoverMessage = "Shift sebelumnya ditutup. Operator baru masih punya shift yang terbuka, jadi shift itu yang dipakai."
+                    return@launch
+                }
+
+                val openError = openShiftFor(handover)
+                handoverMessage = if (openError == null) {
+                    "Shift sebelumnya ditutup dan shift baru dibuka."
+                } else {
+                    "Shift sebelumnya ditutup, tetapi shift baru gagal dibuka: $openError Buka shift di menu Shift."
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ShiftViewModel", "Error confirmHandover: ${e.message}", e)
+                handoverMessage = if (isOldShiftClosed) {
+                    "Shift sebelumnya ditutup, tetapi shift baru belum terbuka. Periksa koneksi lalu buka di menu Shift."
+                } else {
+                    "Serah terima shift gagal. Periksa koneksi, lalu cek status shift di menu Shift."
+                }
+            } finally {
+                isHandoverBusy = false
+                if (!isSwitchDeferred) handover.onSwitch()
+            }
+        }
+    }
+
+    /** Pilihan "Tidak" pada tawaran buka shift: ganti operator saja. */
+    fun declineOpenShift() {
+        val handover = pendingOpen ?: return
+        pendingOpen = null
+        handover.onSwitch()
+    }
+
+    /** Pilihan "Ya": buka shift operator baru dengan kas awal 0. */
+    fun acceptOpenShift() {
+        val handover = pendingOpen ?: return
+        pendingOpen = null
+        isHandoverBusy = true
+        viewModelScope.launch {
+            try {
+                val openError = openShiftFor(handover)
+                handoverMessage = if (openError == null) {
+                    "Shift baru dibuka."
+                } else {
+                    "Shift baru gagal dibuka: $openError Buka shift di menu Shift."
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ShiftViewModel", "Error acceptOpenShift: ${e.message}", e)
+                handoverMessage = "Shift baru belum terbuka. Periksa koneksi lalu buka di menu Shift."
+            } finally {
+                isHandoverBusy = false
+                handover.onSwitch()
+            }
+        }
+    }
+
+    /** Buka shift dengan kas awal 0 langsung dari layar kasir. */
+    fun quickOpenShift(outletId: String?, userId: Int?) {
+        val parsedOutlet = outletId?.toIntOrNull()
+        val targetUserId = userId ?: activeUserId
+        if (parsedOutlet == null || targetUserId == null) {
+            handoverMessage = "Outlet atau operator belum dikenali. Buka shift di menu Shift."
+            return
+        }
+        pendingOpen = Handover(parsedOutlet, targetUserId, targetUserId) {
+            checkCurrentShift(outletId, userId = targetUserId)
+        }
+        acceptOpenShift()
+    }
+
+    /** Null bila berhasil, selain itu pesan gagalnya. */
+    private suspend fun openShiftFor(handover: Handover): String? {
+        val response = RetrofitClient.apiService.openShift(
+            OpenShiftRequest(outletId = handover.outletId, openingCash = 0.0, userId = handover.newUserId)
+        )
+        if (response.isSuccessful && response.body()?.success == true) return null
+        return parseError(response.errorBody()?.string(), response.code())
+    }
+
+    /** Tampilkan tawaran buka shift. False bila operator baru sudah punya shift. */
+    private suspend fun offerOpenShift(handover: Handover): Boolean {
+        if (fetchOpenShift(handover.outletId, handover.newUserId) != null) return false
+        pendingOpen = handover
+        return true
+    }
+
+    /** Shift OPEN milik user di outlet, atau null bila tidak ada. Gagal cek dilempar sebagai exception. */
+    private suspend fun fetchOpenShift(outletId: Int, userId: Int): ShiftResponse? {
+        val response = RetrofitClient.apiService.getCurrentShift(outletId, category = null, userId = userId)
+        val body = response.body()
+        if (!response.isSuccessful || body?.success != true) {
+            throw IllegalStateException("HTTP ${response.code()}")
+        }
+        return body.data?.takeIf { it.status.uppercase() == "OPEN" }
     }
 
     fun isShowPrintPreviewEnabled(context: Context): Boolean {
